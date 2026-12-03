@@ -282,14 +282,14 @@ class IntakeTest {
     }
 
     @Test
-    @DisplayName("the speeds fit the motor: full speed is the 1150 RPM top; the launch feed is 80% for the intake and 80% for the transfer")
+    @DisplayName("the speeds fit the motor: full speed is the 1150 RPM top; the launch feed is 65% for the intake and 80% for the transfer")
     void speedsFitTheMotor() {
         assertEquals(1150, properties.intakeMaxRpm, EPS);
         assertTrue(properties.intakeRpm <= properties.intakeMaxRpm);
         assertTrue(properties.transferRpm <= properties.intakeMaxRpm);
         assertTrue(properties.intakeReverseRpm <= properties.intakeMaxRpm);
         assertTrue(properties.transferReverseRpm <= properties.intakeMaxRpm);
-        assertEquals(0.8, new BotProperties().launchFeedIntakeScale, EPS);
+        assertEquals(0.65, new BotProperties().launchFeedIntakeScale, EPS);
         assertEquals(0.8, new BotProperties().launchFeedTransferScale, EPS);
     }
 
@@ -388,8 +388,62 @@ class IntakeTest {
         loop(r);
     }
 
+    /** Rollers with pretend ball switches that see this many balls. */
+    private Intake withBalls(int count) {
+        BallSensors balls = mock(BallSensors.class);
+        when(balls.AnyFound()).thenReturn(true);
+        when(balls.BallsSeen()).thenReturn(count);
+        HardwareMap hardwareMap = mock(HardwareMap.class);
+        when(hardwareMap.tryGet(DcMotorEx.class, properties.cfgIntake)).thenReturn(intake.motor);
+        when(hardwareMap.tryGet(DcMotorEx.class, properties.cfgTransfer)).thenReturn(transfer.motor);
+        HydraOpMode op = new HydraOpMode(mock(Telemetry.class), hardwareMap, mock(Gamepad.class), gamepad);
+        return new Intake(op, properties, gamepad, gates, null, balls);
+    }
+
     @Test
-    @DisplayName("intaking and pollen stays detected: the intake runs backward, the transfer keeps going up")
+    @DisplayName("4 balls on the switches: the intake runs backward, the transfer forward; 5 or more: the transfer backs out too")
+    void fullReversesTheIntake() {
+        Intake four = withBalls(4);
+        pressCross(four);
+        assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+        assertFalse(four.IsRejecting());
+        for (int count : new int[] {5, 8}) {
+            Intake r = withBalls(count);
+            pressCross(r);
+            assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
+            assertEquals(-TicksPerSecond(properties.transferReverseRpm), transfer.velocity, EPS);
+        }
+    }
+
+    @Test
+    @DisplayName("3 balls: the intake runs forward as normal")
+    void notFullIntakesForward() {
+        Intake r = withBalls(3);
+        pressCross(r);
+        assertEquals(TicksPerSecond(properties.intakeRpm), intake.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("full with auto-reject off: the intake runs forward as normal")
+    void fullButRejectOff() {
+        properties.pollenAutoReject = false;
+        Intake r = withBalls(4);
+        pressCross(r);
+        assertEquals(TicksPerSecond(properties.intakeRpm), intake.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("launching still wins when full: the gates open, the launch feed runs forward")
+    void launchingBeatsFull() {
+        when(gates.IsFullyOpen()).thenReturn(true);
+        Intake r = withBalls(4);
+        pressCross(r);
+        assertEquals(TicksPerSecond(properties.intakeRpm * properties.launchFeedIntakeScale), intake.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("no ball switches, pollen stays detected: the intake runs backward, the transfer keeps going up")
     void rejectsAnExtraBall() {
         properties.pollenRejectAfterSeconds = 0;
         properties.pollenRejectSeconds = 60;

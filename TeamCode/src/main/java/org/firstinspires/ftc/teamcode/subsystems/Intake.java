@@ -32,11 +32,16 @@ import org.firstinspires.ftc.teamcode.objects.Subsystem;
  * about the launcher, not the operator (docs/decisions/0037). Square still wins over both:
  * reverse is for jams.
  *
- * <p><b>Auto-reject</b> (docs/decisions/0040): the pollen switch only sees a ball once the
- * robot is full. While the operator is intaking, pollen detected for
- * {@code pollenRejectAfterSeconds} (1 s) means one ball too many: the intake runs backward
- * to spit it out while the transfer keeps the rest moving up, for {@code pollenRejectSeconds}
- * (0.75 s). Then the operator's intake and transfer stop, and stay stopped until cross is
+ * <p><b>Auto-reject</b> (docs/decisions/0040, needs {@code pollenAutoReject}): while
+ * {@code rejectAtBallCount} (4) or more balls are on the pollen and nectar switches together
+ * the robot is full, and running the intake runs the intake roller BACKWARD, so no ball can
+ * come in. The transfer still runs forward, to hold the balls against the switches so the
+ * count stays true, until {@code rejectTransferBallCount} (5) are seen: then it runs backward
+ * too. The count is every pollen and nectar switch added together, so it doesn't matter which
+ * ones the balls are on. It lifts the moment the count drops below 4. A robot with no ball
+ * switches watches the pollen switch instead: pollen detected for {@code pollenRejectAfterSeconds}
+ * spits the ball out for {@code pollenRejectSeconds}, then the operator's intake and transfer
+ * stop, and stay stopped until cross is
  * let go. Launching and square are never interrupted.
  *
  * <p>Each roller has its own speed in BotProperties: {@code intakeRpm}, {@code transferRpm},
@@ -61,7 +66,9 @@ public class Intake implements Subsystem {
 
     /** null when there is no pollen sensor: then nothing is ever rejected. */
     private final PollenSensor mPollenSensor;
-    /** true while pollen has been detected, without a break, during intaking. */
+    /** null when there are no ball switches: the pollen switch decides instead. */
+    private final BallSensors mBallSensors;
+    /** true while too many balls have been seen, without a break, during intaking. */
     private boolean mPollenSeen = false;
     private final ElapsedTime mPollenSince = new ElapsedTime();
     /** true while the intake is spitting an extra ball out. */
@@ -87,8 +94,18 @@ public class Intake implements Subsystem {
      */
     public Intake(HydraOpMode op, BotProperties properties, Gamepad gamepad, LaunchGates launchGates,
                   PollenSensor pollenSensor) {
+        this(op, properties, gamepad, launchGates, pollenSensor, null);
+    }
+
+    /**
+     * @param ballSensors the pollen and nectar switches: too many balls on them together rejects
+     *                    one. null (or none in the configuration) falls back to the pollen switch.
+     */
+    public Intake(HydraOpMode op, BotProperties properties, Gamepad gamepad, LaunchGates launchGates,
+                  PollenSensor pollenSensor, BallSensors ballSensors) {
         mOp = op;
         mPollenSensor = pollenSensor;
+        mBallSensors = ballSensors;
         mProperties = properties;
         mGamepad = gamepad;
         mLaunchGates = launchGates;
@@ -146,8 +163,19 @@ public class Intake implements Subsystem {
             // steady rate. The transfer feeds, the intake pushes up any ball stuck below it.
             mIntake.SetRpm(IntakeRoller(mProperties.intakeRpm * mProperties.launchFeedIntakeScale));
             mTransfer.SetRpm(mProperties.transferRpm * mProperties.launchFeedTransferScale);
+        } else if (IsRunning() && FullLock()) {
+            // Full: the intake roller backs out whatever comes in, and the transfer keeps
+            // pushing forward so the balls sit against the switches and the count stays true.
+            // With rejectTransferBallCount (5) or more, one is past the limit: the transfer backs
+            // out too, so the extra ball can go back down whichever switch it is on.
+            mIntake.SetRpm(IntakeRoller(-mProperties.intakeReverseRpm));
+            if (mBallSensors.BallsSeen() >= mProperties.rejectTransferBallCount) {
+                mTransfer.SetRpm(-mProperties.transferReverseRpm);
+            } else {
+                mTransfer.SetRpm(mProperties.transferRpm);
+            }
         } else if (mRejecting) {
-            // One ball too many: spit it out the bottom, keep the rest moving up.
+            // One ball too many (no ball switches): spit it out the bottom, keep the rest moving up.
             mIntake.SetRpm(-mProperties.intakeReverseRpm);
             mTransfer.SetRpm(mProperties.transferRpm);
         } else if (IsRunning()) {
@@ -183,9 +211,11 @@ public class Intake implements Subsystem {
         // FLOWER steps), nothing is coming in, and a reject would stop the transfer too.
         boolean intakingOnPurpose = IsRunning() && mIntakeRollerOn && !mReverseHeld && !IsLaunching()
                 && !IsGateOpening();
-        boolean watching = mProperties.pollenAutoReject && mPollenSensor != null && !mRejecting
+        // With ball switches, FullLock() handles being full, with no timed reject. The timed
+        // reject is only for a robot that has no ball switches and the pollen switch to go by.
+        boolean watching = mProperties.pollenAutoReject && !UsesBallSwitches() && CanSeeBalls() && !mRejecting
                 && intakingOnPurpose;
-        if (!watching || !mPollenSensor.IsDetected()) {
+        if (!watching || !TooManyBalls()) {
             mPollenSeen = false;
             return;
         }
@@ -198,6 +228,33 @@ public class Intake implements Subsystem {
             mRejecting = true;
             mRejectTimer.reset();
         }
+    }
+
+    /** Is there anything to count balls with? The ball switches, or else the pollen switch. */
+    private boolean CanSeeBalls() {
+        return UsesBallSwitches() || mPollenSensor != null;
+    }
+
+    /**
+     * Full: rejectAtBallCount balls or more on the switches, and auto-reject on. While it is
+     * true, running the intake runs the intake roller BACKWARD (so no ball can come in), and
+     * the transfer still runs forward to hold the balls against the switches for a true count.
+     */
+    private boolean FullLock() {
+        return mProperties.pollenAutoReject && UsesBallSwitches()
+                && mBallSensors.BallsSeen() >= mProperties.rejectAtBallCount;
+    }
+
+    private boolean UsesBallSwitches() {
+        return mBallSensors != null && mBallSensors.AnyFound();
+    }
+
+    /** rejectAtBallCount balls or more on the switches. With no ball switches: pollen detected. */
+    private boolean TooManyBalls() {
+        if (UsesBallSwitches()) {
+            return mBallSensors.BallsSeen() >= mProperties.rejectAtBallCount;
+        }
+        return mPollenSensor.IsDetected();
     }
 
     /**

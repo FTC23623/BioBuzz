@@ -222,10 +222,10 @@ class LaunchChoiceTest {
     }
 
     @Test
-    @DisplayName("today's numbers: side 1.0, launchers 2 in apart from the camera, pollen on the left, aim done within 0.5")
+    @DisplayName("today's numbers: side 1.5, launchers 2 in apart from the camera, pollen on the left, aim done within 0.5")
     void todaysAimNumbers() {
         BotProperties today = new BotProperties();
-        assertEquals(1.0, today.aimHiveBearingDeg, EPS);
+        assertEquals(1.5, today.aimHiveBearingDeg, EPS);
         assertEquals(2.0, today.launcherSideOffsetIn, EPS);
         assertEquals(0.9, today.launcherOffsetNoRangeDeg, EPS);
         assertEquals(true, today.pollenLeftOfCamera);

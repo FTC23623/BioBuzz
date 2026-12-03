@@ -5,6 +5,7 @@ import static com.pedropathing.api.Paths.line;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,7 @@ public class AutoStrategyF extends FieldAuto {
      * heading in degrees. This one is the flower side start the other autos use: front against
      * the top wall, center 9 in off it.
      */
-    static final Pose START = PoseFactory.degrees().of(55.75, 132.5, 90);
+    static final Pose START = PoseFactory.degrees().of(62, 132.5, 90);
 
     @Override
     protected Pose FieldStart() {
@@ -58,12 +59,26 @@ public class AutoStrategyF extends FieldAuto {
         PoseFactory poseFactory = PoseFactory.degrees();
 
         // Field spots from the visualizer: x, y in inches, heading in degrees.
-        Pose offTheWall = poseFactory.of(55.75, 120.5, 90);
+        Pose offTheWall = poseFactory.of(55, 129, 85);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
+        Pose home = poseFactory.of(15.1484, 117.7445, 85);
 
-        Path offTheWallPath = line(START, offTheWall).constant(offTheWall);
+
+        Path offTheWallPath = line(START, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(START, offTheWall)));
+        Path homeFlowerPickupPath = line(offTheWall, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeFlowerPickup)));
+        Path secondLaunchPath = line(homeFlowerPickup, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, offTheWall)));
+        Path secondLaunchToHome = line(offTheWall, home).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, home)));
 
         List<Path> paths = new ArrayList<>();
         paths.add(offTheWallPath);
+        paths.add(LAUNCH_WHEN_TAG_SEEN);
+        paths.add(INTAKE_ON);
+        paths.add(homeFlowerPickupPath);
+        paths.add(FLOWER);
+        paths.add(secondLaunchPath);
+        paths.add(INTAKE_OFF);
+        paths.add(LAUNCH_UNTIL_EMPTY);
+        paths.add(secondLaunchToHome);
         return paths;
     }
 }

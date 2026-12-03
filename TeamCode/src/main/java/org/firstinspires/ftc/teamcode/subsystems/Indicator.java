@@ -29,6 +29,8 @@ public class Indicator implements Subsystem {
     private final HydraOpMode mOp;
     private final BotProperties mProperties;
     private final Vision mVision;
+    /** null when the robot has no ball switches: the light never flashes for fullness. */
+    private final BallSensors mBallSensors;
     /** null when no light is in the robot configuration. */
     private final Servo mLight;
     /** The position sent last loop, so the light is only told when the color changes. */
@@ -43,9 +45,15 @@ public class Indicator implements Subsystem {
     private boolean mWaitingForTag = false;
 
     public Indicator(HydraOpMode op, BotProperties properties, Vision vision) {
+        this(op, properties, vision, null);
+    }
+
+    public Indicator(HydraOpMode op, BotProperties properties, Vision vision,
+                     BallSensors ballSensors) {
         mOp = op;
         mProperties = properties;
         mVision = vision;
+        mBallSensors = ballSensors;
         mLight = op.mHardwareMap.tryGet(Servo.class, properties.cfgIndicator);
         SetPosition(properties.indicatorOff);
     }
@@ -67,6 +75,8 @@ public class Indicator implements Subsystem {
     }
 
     /**
+     * Flashing yellow the first few blinks after the robot becomes full (BallSensors),
+     * whatever else is going on, then normal again.
      * Blinking yellow while launching, blinking orange while waiting for a tag. Otherwise:
      * blinking red when the only tags in view are the other alliance's, solid red for no tag,
      * blinking blue for one of ours, solid blue for two, green for three or more. Every loop
@@ -79,7 +89,14 @@ public class Indicator implements Subsystem {
             mLastCount = ours;
         }
         int theirs = mVision.CountIgnoredTags();
-        if (mLaunching) {
+        if (mBallSensors != null && mBallSensors.IndicatorFlashing()) {
+            // Just filled: flashes yellow a few times (fullIndicatorFlashes), in step with the
+            // strip, whatever the camera sees. Then back to normal even while still full.
+            SetPosition(mBallSensors.FlashOn() ? mProperties.indicatorYellow : mProperties.indicatorOff);
+            mBlinkOn = true;
+            mBlinkTimer.reset();
+            Say("flashing yellow", "robot just filled");
+        } else if (mLaunching) {
             Blink(mProperties.indicatorYellow);
             Say("blinking yellow", "launching");
         } else if (mWaitingForTag) {

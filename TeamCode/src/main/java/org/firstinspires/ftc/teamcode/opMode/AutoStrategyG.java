@@ -64,6 +64,7 @@ public class AutoStrategyG extends FieldAuto {
         Pose launchSpot1Segment1Start = poseFactory.of(41, 12, 270);
         Pose launchSpot1Segment1End = poseFactory.of(41, 12, 250);
         Pose gardenFlowerPickup = poseFactory.of(13, 46.8224, 180);
+        Pose gardenFlowerPickupIntake = poseFactory.of(11, 46.8224, 180);
         Pose gardenFlowerPickupSegment1Start = poseFactory.of(13, 46.8224, 270);
         Pose gardenFlowerPickupSegment1End = poseFactory.of(13, 46.8224, 180);
         Pose gardenFlowerPickupSegment2Start = poseFactory.of(13, 46.8224, 180);
@@ -74,13 +75,15 @@ public class AutoStrategyG extends FieldAuto {
         Pose launchSpot2Segment1End = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2Start = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2End = poseFactory.of(43.7238, 127, 100);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 129, 90);
-        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 129, 95);
-        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 129, 90);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 128, 90);
+        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 128, 95);
+        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 128, 90);
         Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
         Pose launchSpot3Segment1Start = poseFactory.of(31.3301, 120.7353, 90);
         Pose launchSpot3Segment1End = poseFactory.of(31.3301, 120.7353, 120);
         Pose home = poseFactory.of(15.1484, 117.7445, 120);
+        // The same parking spot for the garden-side-up branch, which ends facing 300 not 120.
+        Pose bHome = poseFactory.of(15.1484, 117.7445, 300);
 
         Pose bLaunchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
         Pose bLaunchSpot2Segment1Start = poseFactory.of(35.8914, 18.0748, 180);
@@ -97,11 +100,14 @@ public class AutoStrategyG extends FieldAuto {
 
         Path launchSpot1Path = line(START, launchSpot1).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1Segment1Start, launchSpot1Segment1End)));
         Path gardenFlowerPickupPath = line(launchSpot1, gardenFlowerPickup).heading(Interpolator.piecewise().until(0.5, Interpolator.linear(gardenFlowerPickupSegment1Start, gardenFlowerPickupSegment1End)).until(1, Interpolator.linear(gardenFlowerPickupSegment2Start, gardenFlowerPickupSegment2End)));
+        Path gardenFlowerPickupIntakePath = line(gardenFlowerPickup, gardenFlowerPickupIntake).constant(gardenFlowerPickupIntake);
         Path tipDetectSpotPath = line(gardenFlowerPickup, tipDetectSpot).constant(tipDetectSpot);
         Path launchSpot2Path = line(tipDetectSpot, launchSpot2).heading(Interpolator.piecewise().until(0.25, Interpolator.linear(launchSpot2Segment1Start, launchSpot2Segment1End)).until(1, Interpolator.linear(launchSpot2Segment2Start, launchSpot2Segment2End)));
         Path homeFlowerPickupPath = line(launchSpot2, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickupSegment1Start, homeFlowerPickupSegment1End)));
         Path launchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3Segment1Start, launchSpot3Segment1End)));
         Path homePath = line(launchSpot3, home).constant(home);
+        // Each branch parks from where IT ended: launchSpot3 for flower side up, bLauchSpot3 for garden side up.
+        Path bHomePath = line(bLauchSpot3, bHome).constant(bHome);
 
 
         Path bLaunchSpot2Path = line(tipDetectSpot, bLaunchSpot2).heading(Interpolator.piecewise().until(1, Interpolator.linear(bLaunchSpot2Segment1Start, bLaunchSpot2Segment1End)));
@@ -113,16 +119,18 @@ public class AutoStrategyG extends FieldAuto {
         Path bFlowerPickupPath = line(bHiveTunnelEnd, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(bHiveTunnelEnd, homeFlowerPickup)));
 
         Path bLauchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, launchSpot3)));
-//        Path bHomePath = line(bLauchSpot3, home).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, home)));
 
         List<Path> pathsList = new ArrayList<>();
         pathsList.add(launchSpot1Path);
-        pathsList.add(LAUNCH);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);
+        pathsList.add(FLOWER_OUT);
         pathsList.add(gardenFlowerPickupPath);
-        pathsList.add(FLOWER);
-        pathsList.add(INTAKE_OFF);
+        pathsList.add(gardenFlowerPickupIntakePath);
+        pathsList.add(FLOWER_DWELL);
         pathsList.add(tipDetectSpotPath);
+        pathsList.add(FLOWER_IN);
+        pathsList.add(INTAKE_OFF);
         pathsList.add(CHECK_TIPPED);     // look at the hive: has it tipped
         pathsList.add(IF_FLOWER_SIDE_UP);
         pathsList.add(launchSpot2Path);
@@ -132,10 +140,11 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(FLOWER);
         pathsList.add(INTAKE_OFF);
         pathsList.add(launchSpot3Path);
-        pathsList.add(LAUNCH);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(homePath);
         pathsList.add(IF_GARDEN_SIDE_UP);
         pathsList.add(bLaunchSpot2Path);
-        pathsList.add(LAUNCH);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(bHiveTunnelStartPath);
         pathsList.add(bHiveTunnelEndPath);
         pathsList.add(INTAKE_ON);
@@ -143,9 +152,9 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(FLOWER);
         pathsList.add(bLauchSpot3Path);
         pathsList.add(INTAKE_OFF);
-        pathsList.add(LAUNCH);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(bHomePath);
         pathsList.add(END_IF);
-        pathsList.add(homePath);
 
         return pathsList;
     }

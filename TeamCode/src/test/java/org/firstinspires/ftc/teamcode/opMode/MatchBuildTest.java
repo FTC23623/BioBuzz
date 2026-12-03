@@ -27,11 +27,6 @@ class MatchBuildTest {
 
     /** The OpModes a match build keeps. */
     private static final String[] MATCH = {
-            "AutoStrategyA", "AutoStrategyB", "AutoStrategyC",
-            "AutoStrategyABlue", "AutoStrategyBBlue", "AutoStrategyCBlue",
-            "AutoStrategyARed", "AutoStrategyBRed", "AutoStrategyCRed",
-            "AutoStrategyGardenD", "AutoStrategyGardenDBlue", "AutoStrategyGardenDRed",
-            "AutoStrategyGardenE", "AutoStrategyGardenEBlue", "AutoStrategyGardenERed",
             "AutoStrategyF", "AutoStrategyFBlue", "AutoStrategyFRed",
             "AutoStrategyG", "AutoStrategyGBlue", "AutoStrategyGRed",
             "HyDrive", "HyDriveBlue", "HyDriveRed"};

@@ -160,7 +160,7 @@ public class Bot {
             "launchSettleTimeoutSeconds"};
     static final String[] LiveTuningIntake = {
             "intakeRpm", "transferRpm", "launchFeedIntakeScale", "launchFeedTransferScale",
-            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rollerUsePower",
+            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rejectAtBallCount", "rejectTransferBallCount", "rollerUsePower",
             "rollerKP", "rollerKI", "rollerKD", "rollerKF"};
 
     /**
@@ -262,7 +262,7 @@ public class Bot {
         if (mProperties.intakeDisabled) {
             mIntake = null;
         } else {
-            mIntake = new Intake(mOp, mProperties, mOp.mOperatorGamepad, mLaunchGates, pollenSensor);
+            mIntake = new Intake(mOp, mProperties, mOp.mOperatorGamepad, mLaunchGates, pollenSensor, mBallSensors);
             mSystems.add(mIntake);
         }
 
@@ -270,7 +270,7 @@ public class Bot {
         if (mProperties.indicatorDisabled) {
             mIndicator = null;
         } else {
-            mIndicator = new Indicator(mOp, mProperties, mVision);
+            mIndicator = new Indicator(mOp, mProperties, mVision, mBallSensors);
             mSystems.add(mIndicator);
         }
 
@@ -285,7 +285,7 @@ public class Bot {
             mLightStrip = null;
         } else {
             // The strip turns LEDs yellow while the pollen sensor is pressed.
-            mLightStrip = new LightStrip(mOp, mProperties, pollenSensor);
+            mLightStrip = new LightStrip(mOp, mProperties, pollenSensor, mBallSensors);
             mSystems.add(mLightStrip);
         }
 

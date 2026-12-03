@@ -3,7 +3,7 @@
 #     ./gradlew :TeamCode:installDebug -PmatchBuild
 #
 # One class name per line, from TeamCode/.../opMode/. A match build keeps only the match
-# autos (Auto / Blue / Red: Garden Side A, Flower Side B and C) and HyDrive with its two
+# autos (Auto / Blue / Red: Garden Side G and Flower Side F) and HyDrive with its two
 # backups. MatchBuildTest checks this list against the OpModes, so a new test or tool
 # OpMode that isn't listed here fails the tests.
 
@@ -39,3 +39,21 @@ AutoForwardOneTile
 AutoStrategyD
 AutoStrategyDBlue
 AutoStrategyDRed
+
+# Strategies A to E: the team runs F and G now (coach, 2026-12-02). Still in the code, and
+# still on a practice build; only a match build leaves them out.
+AutoStrategyA
+AutoStrategyABlue
+AutoStrategyARed
+AutoStrategyB
+AutoStrategyBBlue
+AutoStrategyBRed
+AutoStrategyC
+AutoStrategyCBlue
+AutoStrategyCRed
+AutoStrategyGardenD
+AutoStrategyGardenDBlue
+AutoStrategyGardenDRed
+AutoStrategyGardenE
+AutoStrategyGardenEBlue
+AutoStrategyGardenERed

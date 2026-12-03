@@ -25,6 +25,8 @@ class AutoToolsTest {
     void markers() {
         assertTrue(PedroAuto.IsMarker(PedroAuto.FLOWER_OUT));
         assertTrue(PedroAuto.IsMarker(PedroAuto.FLOWER_IN));
+        assertTrue(PedroAuto.IsMarker(PedroAuto.FLOWER_DWELL));
+        assertTrue(p.autoFlowerDwellStepSeconds > 0);   // tuned on the field, so only check it holds
         assertTrue(PedroAuto.IsMarker(PedroAuto.LAUNCH_NECTAR));
         assertTrue(PedroAuto.IsMarker(PedroAuto.LAUNCH_UNTIL_EMPTY));
         assertTrue(PedroAuto.IsLaunch(PedroAuto.LAUNCH_NECTAR));
@@ -35,11 +37,34 @@ class AutoToolsTest {
     }
 
     @Test
-    @DisplayName("LAUNCH and LAUNCH_NECTAR end after autoLaunchSeconds, whatever the switches say")
+    @DisplayName("LAUNCH and LAUNCH_NECTAR end at autoLaunchSeconds, or early once every switch is empty")
     void plainLaunchTimes() {
-        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH_NECTAR, 1.9, 99, true, p));
+        // Balls still on a switch: runs the full time.
+        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH_NECTAR, 1.9, 0, true, p));
         assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH_NECTAR, 2.0, 0, true, p));
         assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 2.0, 0, true, p));
+        // Everything cleared, long enough, gates open: ends early.
+        assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 1.0, p.autoEmptyClearSeconds, true, p));
+        assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH_NECTAR, 1.0, p.autoEmptyClearSeconds, true, p));
+        // Empty, but not for long enough, or the gates are not open yet.
+        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 1.0, p.autoEmptyClearSeconds - 0.01, true, p));
+        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 0.05, 99, true, p));
+    }
+
+    @Test
+    @DisplayName("autoLaunchEndsWhenEmpty off: LAUNCH always runs autoLaunchSeconds")
+    void plainLaunchEarlyEndOff() {
+        p.autoLaunchEndsWhenEmpty = false;
+        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 1.0, 99, true, p));
+        assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 2.0, 0, true, p));
+        // LAUNCH_UNTIL_EMPTY is not affected.
+        assertTrue(PedroAuto.LaunchDone(PedroAuto.LAUNCH_UNTIL_EMPTY, 1.0, 99, true, p));
+    }
+
+    @Test
+    @DisplayName("LAUNCH with no ball switch found runs the full autoLaunchSeconds")
+    void plainLaunchNoSensors() {
+        assertFalse(PedroAuto.LaunchDone(PedroAuto.LAUNCH, 1.0, 99, false, p));
     }
 
     @Test
@@ -96,9 +121,16 @@ class AutoToolsTest {
     @Test
     @DisplayName("telemetry groups: each switch hides only its own group; quiet hides all")
     void telemetryGroups() {
-        for (TelemetryGroup group : TelemetryGroup.values()) {
-            assertTrue(p.TelemetryOn(group), group + " on by default");
-        }
+        // The default is quiet: only the auto's step and the launchers. The rest are switched on
+        // from the dashboard when needed.
+        assertTrue(p.TelemetryOn(TelemetryGroup.AUTO_STEP));
+        assertTrue(p.TelemetryOn(TelemetryGroup.LAUNCHER));
+        assertFalse(p.TelemetryOn(TelemetryGroup.VISION));
+        assertFalse(p.TelemetryOn(TelemetryGroup.INTAKE));
+        p.tlmVision = true;
+        p.tlmDrive = true;
+        p.tlmVision = true;
+        assertTrue(p.TelemetryOn(TelemetryGroup.VISION));
         p.tlmVision = false;
         assertFalse(p.TelemetryOn(TelemetryGroup.VISION));
         assertTrue(p.TelemetryOn(TelemetryGroup.LAUNCHER));

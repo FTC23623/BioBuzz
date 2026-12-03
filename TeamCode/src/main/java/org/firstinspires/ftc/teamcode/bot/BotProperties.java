@@ -155,19 +155,19 @@ public class BotProperties {
     /** An auto: step number, what the step is, how far from its end, what comes next. */
     public boolean tlmAutoStep = true;
     /** An auto: launch, aim, tip check and flower status. */
-    public boolean tlmAutoLaunch = true;
+    public boolean tlmAutoLaunch = false;
     /** An auto: x, y, heading and the yaw handed to TeleOp. */
-    public boolean tlmPose = true;
+    public boolean tlmPose = false;
     /** The launchers and launch gates. */
     public boolean tlmLauncher = true;
     /** The camera: tags, range, bearing. */
-    public boolean tlmVision = true;
+    public boolean tlmVision = false;
     /** The drive: aim assist, launch hold, arc, wiggle. */
-    public boolean tlmDrive = true;
+    public boolean tlmDrive = false;
     /** The intake, the pollen and nectar sensors, the flower extractor. */
-    public boolean tlmIntake = true;
+    public boolean tlmIntake = false;
     /** The indicator light and light strip. */
-    public boolean tlmLights = true;
+    public boolean tlmLights = false;
 
     /** Is this telemetry group switched on? (The quiet settings are checked by HydraOpMode.) */
     public boolean TelemetryOn(org.firstinspires.ftc.teamcode.types.TelemetryGroup group) {
@@ -551,7 +551,7 @@ public class BotProperties {
     // its speed above, so balls go into the launcher one at a time at a steady rate.
     // Intaking on purpose is always 100%.
     /** The intake's share while feeding a launch: 0.8 (was 0.5, then 0.7, then 1.0). */
-    public double launchFeedIntakeScale = 0.8;
+    public double launchFeedIntakeScale = 0.65;
     /**
      * The transfer's share while feeding a launch: 0.8. Was 0.3 (at half the balls ran into
      * each other at the launcher, coach, 2026-11-03), then 0.5, then 0.7.
@@ -568,19 +568,31 @@ public class BotProperties {
     public double intakeReverseRpm = 1000;
     /** Transfer speed while gamepad 2 holds square, carrying balls back down. A plus number. */
     public double transferReverseRpm = 400;
-    // Auto-reject (docs/decisions/0040): the pollen switch sits where a ball only waits once
-    // the robot is full. If the operator is intaking and pollen stays detected that long, the
-    // intake spits the extra ball back out while the transfer keeps the rest moving up. Then
-    // the operator's intake and transfer stop until cross is let go.
+    // Auto-reject (docs/decisions/0040): while the ball switches (BallSensors) together see
+    // rejectAtBallCount balls or more, the robot is full: running the intake runs the intake
+    // roller BACKWARD, so nothing more comes in, while the transfer keeps pushing forward to
+    // hold the balls against the switches for a true count (until rejectTransferBallCount,
+    // 5, balls: then it backs out too). It lifts when the count drops.
+    // A robot with no ball switches falls back to the old pollen switch: pollen detected for
+    // pollenRejectAfterSeconds spits the ball out for pollenRejectSeconds, and then the
+    // operator's intake and transfer stop until cross is let go.
+    /** This many balls (or more) on the pollen and nectar switches together makes the robot full. */
+    public int rejectAtBallCount = 4;
+    /**
+     * While full, this many balls (or more) also run the TRANSFER backward, so the extra ball can
+     * go back down. Below it the transfer keeps pushing forward. Any mix of switches counts:
+     * pollen and nectar, any numbers, are added together.
+     */
+    public int rejectTransferBallCount = 5;
     /**
      * true: reject an extra ball by itself. false: never auto-reject; the operator watches
      * for an extra ball and spits it out with square. Also on the dashboard's Intake group.
      */
-    public boolean pollenAutoReject = false;
-    /** Pollen must stay detected this long while intaking, in seconds, before a reject. */
+    public boolean pollenAutoReject = true;
+    /** With no ball switches: pollen must stay detected this long while intaking, in seconds, before a reject. */
     public double pollenRejectAfterSeconds = 0.75;
-    /** How long the intake runs backward (transfer forward) to spit the ball out, in seconds. */
-    public double pollenRejectSeconds = 0.75;
+    /** With no ball switches (the pollen switch decides): how long the spit lasts, in seconds. */
+    public double pollenRejectSeconds = 0.5;
     /** How much one D-pad press changes a roller's speed in Test: Motor Tuning. Same as the launchers'. */
     public double intakeRpmStep = 50;
     /** The intake and transfer target speed never goes above this: the motors' top speed. */
@@ -654,7 +666,7 @@ public class BotProperties {
     /** Flower extractor position when closed (stored): gamepad 2 triangle not held. */
     public double flowerExtractorClosed = 0;
     /** Flower extractor position when open (deployed): gamepad 2 triangle held. 0.567 plus 5 degrees. */
-    public double flowerExtractorOpen = 0.56;
+    public double flowerExtractorOpen = 0.54;
     /**
      * Tuning only: the bumpers may push the flower extractor this many degrees past open,
      * to try a further deployed spot. Cross / A still deploys to flowerExtractorOpen. 10
@@ -720,6 +732,14 @@ public class BotProperties {
     public double autoLaunchAnywayAtSeconds = 26;
     /** In an auto, how long the gates stay open at a LAUNCH step, in seconds. */
     public double autoLaunchSeconds = 2;
+    /**
+     * true: a LAUNCH, LAUNCH_NECTAR or LAUNCH_WHEN_TAG_SEEN step also ends early, before
+     * autoLaunchSeconds, once every ball switch has read empty for autoEmptyClearSeconds (every
+     * ball has cleared the transfer and launcher) and the gates have swung open. false: they
+     * always run the full autoLaunchSeconds. With no ball switch in the configuration they
+     * always run autoLaunchSeconds.
+     */
+    public boolean autoLaunchEndsWhenEmpty = true;
     /**
      * LAUNCH_NECTAR opens the nectar gate once the nectar launcher spins at least this fast,
      * in RPM, like autoLaunchMinRpm for pollen. 25 under nectarNearRpm (2810), so a near
@@ -821,6 +841,11 @@ public class BotProperties {
     public double autoFlowerStrokeIn = 9;
     /** At the end of each forward stroke the robot holds still this long, in seconds, to extract. */
     public double autoFlowerDwellSeconds = 1;
+    /**
+     * How long a FLOWER_DWELL step holds the robot still before the next step, in seconds. Not
+     * the same as autoFlowerDwellSeconds above, which is the hold inside a whole FLOWER step.
+     */
+    public double autoFlowerDwellStepSeconds = 0.5;
     /**
      * How many forward-and-back pairs of strokes. 1 = forward, hold, back (coach, 2026-11-03:
      * the second pass was dropped). 2 = do it twice.
@@ -928,7 +953,7 @@ public class BotProperties {
      * aimSideCenterDeg), none. 1.0 is a starting point (was 2.0, when it also had to carry
      * the launcher offset): TUNE from each side at one distance.
      */
-    public double aimHiveBearingDeg = 1.0;
+    public double aimHiveBearingDeg = 1.5;
     /**
      * How far each launcher's center is to the side of the camera's center, in inches (both
      * measured at about 2). The launcher offset is atan(this / range). 0 turns it off.
@@ -983,7 +1008,7 @@ public class BotProperties {
      * one side's offset to the other when the robot stands right in front. The Driver Station
      * shows "Robot stands" in degrees, with the Limelight's lines.
      */
-    public double aimSideCenterDeg = 5;
+    public double aimSideCenterDeg = 2.5;
     /**
      * CHECK ON THE ROBOT: stand LEFT of the hive (as the robot faces it) and the Driver
      * Station should say the robot stands to the LEFT. If it says right, set this true.
@@ -1181,8 +1206,12 @@ public class BotProperties {
     // press, and only goes off once the switch has stayed open that long. Then every layer is
     // cleared again and the alliance underglow comes back.
 
-    /** The pollen switch. Configure it as a "REV Touch Sensor" on a digital port. */
-    public String cfgPollenSensor = "pollenSensor";
+    /**
+     * The pollen switch behind the LED strip and rumble. It is the old "pollenSensor", now
+     * renamed pollenSensor4, so the ball switches (BallSensors) read the same switch.
+     * Configure it as a "REV Touch Sensor" on a digital port.
+     */
+    public String cfgPollenSensor = "pollenSensor4";
     /** The ball switches: this name plus 1..ballSensorCount (pollenSensor1, ...). See BallSensors. */
     public String cfgPollenSensors = "pollenSensor";
     public String cfgNectarSensors = "nectorSensor";
@@ -1190,6 +1219,25 @@ public class BotProperties {
     public int ballSensorCount = 4;
     /** true: a ball reads OPEN (not pressed) on the ball switches. false: a ball presses it. CHECK with Test: Pollen and Nectar Sensors. */
     public boolean ballSensorsInverted = false;
+    /**
+     * true: switch number 1 (pollenSensor1 and nectorSensor1) is a laser distance sensor, not a
+     * break beam like #2 and #3, so it reads the other way round. It is flipped on top of
+     * ballSensorsInverted.
+     */
+    public boolean ballSensor1Reversed = true;
+    /** Same as ballSensor1Reversed, for switch number 4 (also a laser distance sensor). */
+    public boolean ballSensor4Reversed = true;
+    // FULLNESS: when the pollen and nectar switches together see this many balls, the robot is
+    // full. Both gamepads rumble once, and the headlight and the LED strip flash yellow for as
+    // long as it stays full.
+    /** How many balls (pollen and nectar switches added together) make the robot full. */
+    public int fullBallCount = 4;
+    /** How long both gamepads rumble when the robot becomes full, in milliseconds. 0 turns it off. */
+    public int fullRumbleMs = 500;
+    /** How long the indicator light and the strip stay on, and then off, in each flash, in milliseconds. */
+    public double fullFlashMs = 250;
+    /** How many times the indicator light flashes yellow as the robot becomes full, then it goes back to showing tags. */
+    public int fullIndicatorFlashes = 3;
     /**
      * true: the switch reads "pressed" when there is NO pollen, and lets go when a ball
      * arrives, so the reading is flipped here. That is how it is wired today (coach,

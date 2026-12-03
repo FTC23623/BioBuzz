@@ -61,7 +61,7 @@ class VisualizerExportTest {
 
     /** true for a LAUNCH, FLOWER or INTAKE step: a stop, not a path to drive. */
     static boolean IsStep(Path path) {
-        return StepName(path) != null;
+        return StepName(path) != null || PedroAuto.IsMarker(path);
     }
 
     static String StepName(Path path) {

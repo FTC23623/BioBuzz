@@ -154,6 +154,20 @@ public abstract class PedroAuto extends LinearOpMode {
      */
     protected static final Path FLOWER_OUT = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
+    /**
+     * Put this in the list to hold still for {@code autoFlowerDwellStepSeconds} (0.25 s) before
+     * the next step, e.g. right after the path into the flower, so the extractor and the
+     * intake get a moment on it. The intake and the arm stay as they were.
+     *
+     * <pre>
+     *     paths.add(FLOWER_OUT);
+     *     paths.add(toFlower);
+     *     paths.add(FLOWER_DWELL);
+     *     paths.add(INTAKE_OFF);
+     * </pre>
+     */
+    protected static final Path FLOWER_DWELL = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
     /** Swing the flower extractor back IN and carry on at once. Takes no time. FLOWER does this itself at its end. */
     protected static final Path FLOWER_IN = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
@@ -542,6 +556,9 @@ public abstract class PedroAuto extends LinearOpMode {
             } else if (step == INTAKE_ON || step == INTAKE_OFF || step == FLOWER_OUT || step == FLOWER_IN) {
                 // Done the moment it starts: StartStep already switched the intake or the arm.
                 pathFinished = true;
+            } else if (step == FLOWER_DWELL) {
+                // Hold still where the last path ended, then go on.
+                pathFinished = stepTimer.seconds() >= botProperties.autoFlowerDwellStepSeconds;
             } else if (step == CHECK_TIPPED) {
                 // Look at the hive until a tipped tag is seen, or the look time is up.
                 HiveUp seen = bot.SeesHiveUp();
@@ -644,7 +661,7 @@ public abstract class PedroAuto extends LinearOpMode {
                     telemetry.addData("Waiting for launchers to reach speed", "no");
                 }
                 telemetry.addData("Launching", !waitingForTag && !aiming && !spinningUp && launching);
-                if (step == LAUNCH_UNTIL_EMPTY && !spinningUp) {
+                if (launching && !spinningUp) {
                     telemetry.addData("Balls left", "%d on the switches, empty for %.2f of %.2f s",
                             bot.BallsSeen(), bot.BallsEmptyForSeconds(), botProperties.autoEmptyClearSeconds);
                 }
@@ -808,7 +825,7 @@ public abstract class PedroAuto extends LinearOpMode {
     /** true for any marker step: one the robot never drives (LAUNCH, FLOWER, IF_TIPPED, ...). */
     static boolean IsMarker(Path step) {
         return IsLaunch(step) || step == FLOWER || step == FLOWER_OUT || step == FLOWER_IN
-                || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
+                || step == FLOWER_DWELL || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
                 || IsBranchMarker(step);
     }
 
@@ -832,6 +849,8 @@ public abstract class PedroAuto extends LinearOpMode {
             return "FLOWER_OUT";
         } else if (step == FLOWER_IN) {
             return "FLOWER_IN";
+        } else if (step == FLOWER_DWELL) {
+            return "FLOWER_DWELL";
         } else if (step == INTAKE_ON) {
             return "INTAKE_ON";
         } else if (step == INTAKE_OFF) {
@@ -861,22 +880,33 @@ public abstract class PedroAuto extends LinearOpMode {
     }
 
     /**
-     * Is this launch over? A LAUNCH_UNTIL_EMPTY ends once every ball switch has read empty for
-     * {@code autoEmptyClearSeconds}, or after {@code autoLaunchUntilEmptyMaxSeconds}. With no
-     * ball switch in the robot it is a plain launch, so it can't wait for ever. Every other
-     * launch ends after {@code autoLaunchSeconds}.
+     * Is this launch over? Every launch ends once every ball switch has read empty for
+     * {@code autoEmptyClearSeconds} (the balls have all cleared the transfer and launcher) and
+     * the gates have had time to swing open, or at its time limit, whichever comes first. The
+     * time limit is {@code autoLaunchSeconds}, or {@code autoLaunchUntilEmptyMaxSeconds} for
+     * LAUNCH_UNTIL_EMPTY, which waits longer. With no ball switch in the robot, or with
+     * {@code autoLaunchEndsWhenEmpty} off, only LAUNCH_UNTIL_EMPTY still watches the switches;
+     * the others just run {@code autoLaunchSeconds}.
      *
      * @param secondsOpen how long since the gates opened
      * @param emptyFor    how long every ball switch has read empty, in a row
      */
     static boolean LaunchDone(Path step, double secondsOpen, double emptyFor,
                               boolean sensorsFound, BotProperties p) {
-        if (step != LAUNCH_UNTIL_EMPTY || !sensorsFound) {
+        boolean untilEmpty = step == LAUNCH_UNTIL_EMPTY;
+        if (!sensorsFound) {
             return secondsOpen >= p.autoLaunchSeconds;
+        }
+        double timeLimit = untilEmpty ? p.autoLaunchUntilEmptyMaxSeconds : p.autoLaunchSeconds;
+        if (secondsOpen >= timeLimit) {
+            return true;
+        }
+        if (!untilEmpty && !p.autoLaunchEndsWhenEmpty) {
+            return false;
         }
         // Not before the gates have swung open: balls can't have gone yet.
         boolean gatesOpen = secondsOpen >= LaunchGates.OpenSeconds(p);
-        return (gatesOpen && emptyFor >= p.autoEmptyClearSeconds) || secondsOpen >= p.autoLaunchUntilEmptyMaxSeconds;
+        return gatesOpen && emptyFor >= p.autoEmptyClearSeconds;
     }
 
     /**
@@ -963,7 +993,7 @@ public abstract class PedroAuto extends LinearOpMode {
             mRollerOn = false;
             bot.RunIntake(mIntakeRunning);
             bot.SetIntakeRoller(false);
-        } else if (step == CHECK_TIPPED || IsBranchMarker(step)) {
+        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || IsBranchMarker(step)) {
             // Nothing new to follow: the follower keeps holding the robot where it is.
             // CHECK_TIPPED looks at the hive in the loop.
         } else {

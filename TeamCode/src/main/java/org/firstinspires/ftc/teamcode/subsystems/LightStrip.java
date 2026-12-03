@@ -73,6 +73,8 @@ public class LightStrip implements Subsystem {
     private final HydraOpMode mOp;
     private final BotProperties mProperties;
     private final PollenSensor mPollenSensor;
+    /** null when the robot has no ball switches: the strip never flashes for fullness. */
+    private final BallSensors mBallSensors;
     /** null when no strip is in the robot configuration. */
     private final PrismLedDriver mStrip;
 
@@ -96,6 +98,8 @@ public class LightStrip implements Subsystem {
     private final int[] mLayerLit = NewLayerLit();
     /** The first LED each lit layer's run starts on, so a move can shrink before it grows. */
     private final int[] mLayerFirst = new int[PrismLedDriver.LAYERS];
+    /** The last LED each lit layer's run ends on, to tell whether a move overlaps the old run. */
+    private final int[] mLayerLast = new int[PrismLedDriver.LAYERS];
     /** The INIT snake. null when it isn't playing. */
     private StripSnake mSnake = null;
     private final ElapsedTime mSnakeTimer = new ElapsedTime();
@@ -105,9 +109,15 @@ public class LightStrip implements Subsystem {
     private int mSnakePollenDrawn = -1;
 
     public LightStrip(HydraOpMode op, BotProperties properties, PollenSensor pollenSensor) {
+        this(op, properties, pollenSensor, null);
+    }
+
+    public LightStrip(HydraOpMode op, BotProperties properties, PollenSensor pollenSensor,
+                      BallSensors ballSensors) {
         mOp = op;
         mProperties = properties;
         mPollenSensor = pollenSensor;
+        mBallSensors = ballSensors;
         mStrip = op.mHardwareMap.tryGet(PrismLedDriver.class, properties.cfgStrip);
     }
 
@@ -161,18 +171,25 @@ public class LightStrip implements Subsystem {
      */
     private void Run(int layer, int first, int last, int red, int green, int blue) {
         int lit = (mProperties.stripBrightness << 24) | (red << 16) | (green << 8) | blue;
-        if (mLayerLit[layer] == lit) {
+        // A move is only safe when the new run overlaps the old one: then "shrink first" works.
+        // A run that jumps clear of its old spot (the snake's one-LED pollen when it is eaten)
+        // would have start past stop between the two messages, so it is sent fresh instead:
+        // SolidColor puts the brightness to 0 first, so nothing shows while it changes.
+        boolean overlaps = first <= mLayerLast[layer] && last >= mLayerFirst[layer];
+        if (mLayerLit[layer] == lit && overlaps) {
             // Moving: send the end that shrinks the run first. The Prism draws between the two
             // messages, so the other order stretched it for a moment across every LED between
             // the old spot and the new one (a long yellow streak when the snake's pollen jumped).
             boolean startFirst = first > mLayerFirst[layer];
             mStrip.MoveRun(layer, first, PrismStop(last), startFirst);
             mLayerFirst[layer] = first;
+            mLayerLast[layer] = last;
             return;
         }
         mStrip.SolidColor(layer, first, PrismStop(last), mProperties.stripBrightness, red, green, blue);
         mLayerLit[layer] = lit;
         mLayerFirst[layer] = first;
+        mLayerLast[layer] = last;
     }
 
     /** A layer dark, and remembered as dark, so the next Run sends its color fresh. */
@@ -357,8 +374,12 @@ public class LightStrip implements Subsystem {
         }
         // Each is sent only when it changes. Each message to the strip takes loop time.
         boolean pollenSensed = mPollenSensor != null && mPollenSensor.IsDetected();
+        // While the robot is full the strip flashes yellow (lit, then underglow) instead of
+        // following the pollen switch. Full comes from the ball switches (BallSensors).
+        boolean full = mBallSensors != null && mBallSensors.IsFull();
+        boolean yellow = full ? mBallSensors.FlashOn() : pollenSensed;
         // During INIT the alliance color wins, so the drive team sees the right color.
-        boolean pollen = mMatchStarted && pollenSensed;
+        boolean pollen = mMatchStarted && yellow;
         if (pollen != mPollenShown) {
             ShowPollen(pollen);
         }

@@ -211,4 +211,26 @@ class IndicatorTest {
         // Every loop still says what the light would show, so a missing light is noticed.
         verify(telemetry).addData(eq("Indicator light"), contains("NOT CONFIGURED"));
     }
+
+    @Test
+    @DisplayName("robot just filled: flashes yellow in step with the strip, then back to the tags")
+    void flashesYellowWhenFull() {
+        when(hardwareMap.tryGet(Servo.class, properties.cfgIndicator)).thenReturn(light);
+        BallSensors balls = mock(BallSensors.class);
+        Indicator indicator = new Indicator(op, properties, vision, balls);
+        when(vision.SeesTag()).thenReturn(true);
+        when(vision.CountTags()).thenReturn(3);
+        when(balls.IndicatorFlashing()).thenReturn(true);
+        when(balls.FlashOn()).thenReturn(true);
+        indicator.Process();
+        verify(light).setPosition(properties.indicatorYellow);
+        when(balls.FlashOn()).thenReturn(false);
+        indicator.Process();
+        verify(light, times(2)).setPosition(properties.indicatorOff);   // built off, then the dark half
+        verify(light, never()).setPosition(properties.indicatorGreen);
+        // The flashes are used up (the robot may still be full): back to showing the tags.
+        when(balls.IndicatorFlashing()).thenReturn(false);
+        indicator.Process();
+        verify(light).setPosition(properties.indicatorGreen);
+    }
 }
