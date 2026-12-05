@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.objects.Debouncer;
 import org.firstinspires.ftc.teamcode.objects.HoldPosition;
 import org.firstinspires.ftc.teamcode.objects.HydraOpMode;
 import org.firstinspires.ftc.teamcode.objects.MecanumMath;
+import org.firstinspires.ftc.teamcode.objects.StickShaping;
 import org.firstinspires.ftc.teamcode.objects.Wiggle;
 
 /**
@@ -130,6 +131,20 @@ public class Drive_Manual extends Drive {
             turnStick = turnStick * mProperties.driveTightTurnGain;
         }
         mDrive = mGamepad.left_stick_y;
+        if (mProperties.driveShapesSticks) {
+            // Soften the sticks (TeleOp only): snap a nearly straight push dead straight, then
+            // a deadzone and a curve on each direction. The raw sticks below are unchanged.
+            double[] left = new double[] {strafeStick, mDrive};
+            if (!mProperties.driveSwapStrafeRotate) {
+                left = StickShaping.AxisSnap(strafeStick, mDrive, mProperties.driveAxisSnapDeg);
+            }
+            double dead = mProperties.driveStickDeadzone;
+            double curve = mProperties.driveStickCurve;
+            boolean squared = mProperties.driveSquareSticks;
+            strafeStick = StickShaping.Shape(left[0], dead, curve, squared);
+            mDrive = StickShaping.Shape(left[1], dead, curve, squared);
+            turnStick = StickShaping.Shape(turnStick, dead, curve, squared);
+        }
         // The sticks just as the gamepad sent them, for the dashboard graphs in Process().
         mRawLeftX = mGamepad.left_stick_x;
         mRawLeftY = mGamepad.left_stick_y;

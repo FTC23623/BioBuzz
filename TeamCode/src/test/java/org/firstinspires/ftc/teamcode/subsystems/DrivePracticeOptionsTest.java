@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -60,6 +61,8 @@ class DrivePracticeOptionsTest {
         op.mSafeMode = false;
         // Robot-centric, as the class comment says. HyDrive's default is field-centric now.
         properties.fieldCentricDrive = false;
+        // These tests check the raw stick math. Stick shaping has its own tests below.
+        properties.driveShapesSticks = false;
         drive = new Drive_Manual(op, properties, imu, mock(Vision.class));
     }
 
@@ -185,5 +188,53 @@ class DrivePracticeOptionsTest {
         gamepad.left_stick_y = -1;
         runLoops();
         assertEquals(-1, frontLeft(), EPS);
+    }
+
+    @Test
+    @DisplayName("shaping on: a slip on the turn stick does not turn the robot")
+    void shapingIgnoresATurnSlip() {
+        properties.driveShapesSticks = true;
+        gamepad.right_stick_x = 0.05f;
+        runLoops();
+        assertEquals(0, frontLeft(), EPS);
+        assertEquals(0, frontRight(), EPS);
+        assertEquals(0, backLeft(), EPS);
+        assertEquals(0, backRight(), EPS);
+    }
+
+    @Test
+    @DisplayName("shaping on: pushing nearly straight ahead drives dead straight (no sideways creep)")
+    void shapingSnapsToStraight() {
+        properties.driveShapesSticks = true;
+        gamepad.left_stick_y = -1;
+        gamepad.left_stick_x = 0.03f;    // a thumb slip off the axis
+        runLoops();
+        assertEquals(frontLeft(), frontRight(), 1e-3);
+        assertEquals(frontLeft(), backLeft(), 1e-3);
+        assertEquals(frontLeft(), backRight(), 1e-3);
+    }
+
+    @Test
+    @DisplayName("shaping off: the same slip drives sideways a little, as before")
+    void shapingOffIsRaw() {
+        properties.driveShapesSticks = false;
+        gamepad.left_stick_y = -1;
+        gamepad.left_stick_x = 0.03f;
+        runLoops();
+        assertTrue(Math.abs(frontLeft() - frontRight()) > 0.01);
+    }
+
+    @Test
+    @DisplayName("squaring on: half a push forward drives at a quarter power")
+    void squaringHalvesTheMiddle() {
+        properties.driveShapesSticks = true;
+        properties.driveSquareSticks = true;
+        properties.driveStickDeadzone = 0;
+        properties.driveAxisSnapDeg = 0;
+        gamepad.left_stick_y = -0.5f;
+        runLoops();
+        // Forward is negative in this code, like the slow-mode test above.
+        assertEquals(-0.25, frontLeft(), EPS);
+        assertEquals(-0.25, backRight(), EPS);
     }
 }

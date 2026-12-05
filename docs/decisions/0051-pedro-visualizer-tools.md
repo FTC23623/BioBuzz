@@ -23,7 +23,10 @@ they need one more number to be drawn on the field: where they start.
   `OtherAlliance`).
 - **Start spots** (`PedroAuto.FieldStartBlue()`, blue; red turned half a turn). Coach: front
   against the wall, directly in front of the cell, on the alliance side of the tile seam;
-  the robot is 18 x 18, so its center is 9 in off the wall and 9 in from the seam:
+  the robot is 18 long x 16 wide (`frameLengthIn`, `frameWidthIn`; the width was listed as 18
+  until 2026-12-03), so its center is 9 in off the wall (front against it) and 8 in from the
+  seam (side against it). The start spots below were placed by hand on this robot and
+  work as they are, so the table keeps its numbers:
 
   | Auto | Blue start (x, y, heading) |
   |---|---|

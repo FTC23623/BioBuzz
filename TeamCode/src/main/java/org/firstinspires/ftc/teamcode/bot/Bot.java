@@ -137,6 +137,7 @@ public class Bot {
      */
     static final String[] LiveTuningDrive = {
             "driveNormal", "driveSlow", "driveStrafeGain", "driveMotorSlewRate",
+            "driveShapesSticks", "driveStickDeadzone", "driveStickCurve", "driveSquareSticks", "driveAxisSnapDeg",
             "driveSwappedTurnGain", "driveTightTurnGain", "driveDriftSideGain", "driveDriftRearGain",
             "aimKP", "aimMaxRotate", "aimDoneDegrees", "aimHiveBearingDeg", "launcherSideOffsetIn", "launcherOffsetNoRangeDeg", "pollenLeftOfCamera", "nectarAimLeftDeg", "aimSideCenterDeg", "aimSideReversed",
             "aimArc", "arcStrafePower", "arcRangeKP", "arcMaxDrive",

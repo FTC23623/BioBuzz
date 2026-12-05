@@ -62,6 +62,8 @@ class DriveAimTest {
     void setUp() {
         // These tests check the launcher geometry; the nectar-only turn is tested in LaunchChoiceTest.
         properties.nectarAimLeftDeg = 0;
+        // And they read the raw stick numbers: stick shaping has its own tests.
+        properties.driveShapesSticks = false;
         HardwareMap hardwareMap = mock(HardwareMap.class);
         for (String name : new String[] {
                 properties.cfgDriveFrontLeft, properties.cfgDriveFrontRight,

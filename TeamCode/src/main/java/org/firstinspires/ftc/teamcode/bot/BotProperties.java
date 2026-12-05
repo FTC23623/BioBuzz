@@ -118,6 +118,23 @@ public class BotProperties {
      * (coach, 2026-11-03: a quarter was too slow to be useful).
      */
     public double driveSlow = 0.5;
+    // Stick shaping (TeleOp only): softens the driver's sticks so a slip of the thumb doesn't
+    // steer the robot. Driver feedback 2026-12-02: the drive isn't straight. Each part has its
+    // own switch value (0 turns that part off), and driveShapesSticks turns all three off at
+    // once for a quick A/B on the dashboard. See objects/StickShaping.
+    /** true: shape the driver's sticks. false: the sticks go straight to the wheels, as before. */
+    public boolean driveShapesSticks = true;
+    /** A stick pushed less than this does nothing (turn, drive and strafe). 0 = off. */
+    public double driveStickDeadzone = 0.08;
+    /** 0 = straight response, 1 = a pure cube (gentle at the start). 0.4 is a mild softening. 0 = off. */
+    public double driveStickCurve = 0.4;
+    /**
+     * true: square the sticks (half a push is a quarter of the power, the full push is still
+     * full) instead of using driveStickCurve. Stronger softening at low speed. On by default (coach, 2026-12-02).
+     */
+    public boolean driveSquareSticks = true;
+    /** Left stick within this many degrees of straight up, down, left or right drives dead straight. 0 = off. */
+    public double driveAxisSnapDeg = 10;
     /** Mecanum wheels strafe a bit slower than they drive, so strafe gets a small boost. */
     public double driveStrafeGain = 1.1;
     /** Most a drive motor's power may change in one loop. 0.2 means 0 to full in 5 loops. */
@@ -271,13 +288,14 @@ public class BotProperties {
     public double pinpointPerpXTicks = -2661.37617633336;
 
     // ---- Robot size ------------------------------------------------------------------------
-    // The outside of the frame, bumpers and all. These are the Code bot's. CHANGE THESE for
-    // the competition bot: it is narrower.
+    // The outside of the frame, bumpers and all. This bot is 18 long and 16 wide (width was
+    // listed as 18 until 2026-12-03, the old Code bot's). Used by the visualizer export, which
+    // draws the robot, and by the garden pickup poses in AutoStrategyG.
 
     /** Frame length, front to back, in inches. */
     public double frameLengthIn = 18;
     /** Frame width, side to side, in inches. */
-    public double frameWidthIn = 18;
+    public double frameWidthIn = 16;
     /** Extra room left between a spinning corner and the wall, in inches. */
     public double turnClearanceIn = 0.5;
 
