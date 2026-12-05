@@ -29,6 +29,8 @@ class MatchBuildTest {
     private static final String[] MATCH = {
             "AutoStrategyF", "AutoStrategyFBlue", "AutoStrategyFRed",
             "AutoStrategyG", "AutoStrategyGBlue", "AutoStrategyGRed",
+            "AutoStrategyH", "AutoStrategyHBlue", "AutoStrategyHRed",
+            "AutoStrategyI", "AutoStrategyIBlue", "AutoStrategyIRed",
             "HyDrive", "HyDriveBlue", "HyDriveRed"};
 
     private static List<String> Excluded() throws IOException {

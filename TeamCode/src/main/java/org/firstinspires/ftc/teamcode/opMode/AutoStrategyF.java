@@ -61,13 +61,14 @@ public class AutoStrategyF extends FieldAuto {
         // Field spots from the visualizer: x, y in inches, heading in degrees.
         Pose offTheWall = poseFactory.of(55, 129, 85);
         Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
-        Pose home = poseFactory.of(15.1484, 117.7445, 85);
+        // Home left: the loading zone, the intake facing the drivers (180). The same pose as Auto G's.
+        Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
 
 
         Path offTheWallPath = line(START, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(START, offTheWall)));
         Path homeFlowerPickupPath = line(offTheWall, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeFlowerPickup)));
         Path secondLaunchPath = line(homeFlowerPickup, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, offTheWall)));
-        Path secondLaunchToHome = line(offTheWall, home).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, home)));
+        Path secondLaunchToHome = line(offTheWall, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeLeft)));
 
         List<Path> paths = new ArrayList<>();
         paths.add(offTheWallPath);

@@ -44,6 +44,12 @@ class MatchOpModesTest {
         assertEquals("Auto: Garden Side G", auto(AutoStrategyG.class).name());
         assertEquals("Blue: Garden Side G", auto(AutoStrategyGBlue.class).name());
         assertEquals("Red: Garden Side G", auto(AutoStrategyGRed.class).name());
+        assertEquals("Auto: Garden Side H", auto(AutoStrategyH.class).name());
+        assertEquals("Blue: Garden Side H", auto(AutoStrategyHBlue.class).name());
+        assertEquals("Red: Garden Side H", auto(AutoStrategyHRed.class).name());
+        assertEquals("Auto: Garden Side I", auto(AutoStrategyI.class).name());
+        assertEquals("Blue: Garden Side I", auto(AutoStrategyIBlue.class).name());
+        assertEquals("Red: Garden Side I", auto(AutoStrategyIRed.class).name());
     }
 
     @Test
@@ -52,20 +58,20 @@ class MatchOpModesTest {
         // The Driver Station sorts by group: Auto, then Blue, then Red.
         Class<?>[] sensing = {AutoStrategyA.class, AutoStrategyB.class, AutoStrategyC.class,
                 AutoStrategyGardenD.class, AutoStrategyGardenE.class,
-                AutoStrategyF.class, AutoStrategyG.class};
+                AutoStrategyF.class, AutoStrategyG.class, AutoStrategyH.class, AutoStrategyI.class};
         for (Class<?> opMode : sensing) {
             assertEquals("Auto", auto(opMode).group(), opMode.getSimpleName());
         }
         Class<?>[] blue = {AutoStrategyABlue.class, AutoStrategyBBlue.class, AutoStrategyCBlue.class,
                 AutoStrategyGardenDBlue.class, AutoStrategyGardenEBlue.class,
-                AutoStrategyFBlue.class, AutoStrategyGBlue.class};
+                AutoStrategyFBlue.class, AutoStrategyGBlue.class, AutoStrategyHBlue.class, AutoStrategyIBlue.class};
         for (Class<?> opMode : blue) {
             assertEquals("Blue", auto(opMode).group(), opMode.getSimpleName());
             assertTrue(auto(opMode).name().startsWith("Blue: "), opMode.getSimpleName());
         }
         Class<?>[] red = {AutoStrategyARed.class, AutoStrategyBRed.class, AutoStrategyCRed.class,
                 AutoStrategyGardenDRed.class, AutoStrategyGardenERed.class,
-                AutoStrategyFRed.class, AutoStrategyGRed.class};
+                AutoStrategyFRed.class, AutoStrategyGRed.class, AutoStrategyHRed.class, AutoStrategyIRed.class};
         for (Class<?> opMode : red) {
             assertEquals("Red", auto(opMode).group(), opMode.getSimpleName());
             assertTrue(auto(opMode).name().startsWith("Red: "), opMode.getSimpleName());
@@ -83,6 +89,8 @@ class MatchOpModesTest {
         assertEquals(hyDrive, auto(AutoStrategyGardenE.class).preselectTeleOp());
         assertEquals(hyDrive, auto(AutoStrategyF.class).preselectTeleOp());
         assertEquals(hyDrive, auto(AutoStrategyG.class).preselectTeleOp());
+        assertEquals(hyDrive, auto(AutoStrategyH.class).preselectTeleOp());
+        assertEquals(hyDrive, auto(AutoStrategyI.class).preselectTeleOp());
     }
 
     @Test

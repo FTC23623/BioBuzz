@@ -168,6 +168,37 @@ public abstract class PedroAuto extends LinearOpMode {
      */
     protected static final Path FLOWER_DWELL = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
+    /**
+     * Put this in the list to hold still, with the intake as it is, until only
+     * {@code autoWaitUntilSecondsLeft} (10) seconds of the {@code autoLengthSeconds} (30) auto
+     * are left. Time counts from START. Use it to give a partner time to do their side, then
+     * go on with just enough time left for the last launch and the trip home. Past that time
+     * already, it takes no time.
+     *
+     * <pre>
+     *     paths.add(INTAKE_ON);
+     *     paths.add(WAIT_UNTIL_SECONDS_LEFT);
+     *     paths.add(backToLaunchSpot);
+     *     paths.add(LAUNCH_UNTIL_EMPTY);
+     * </pre>
+     */
+    protected static final Path WAIT_UNTIL_SECONDS_LEFT = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /**
+     * Put this in the list to hold still until the camera sees the GARDEN side cell up, e.g.
+     * after a partner has tipped the hive back. It ends the moment it is seen. It gives up once
+     * only {@code autoTipAgainSecondsLeft} (12) seconds of the auto are left. The answer is
+     * kept, like CHECK_TIPPED's, so put the steps that need it under IF_GARDEN_SIDE_UP.
+     *
+     * <pre>
+     *     paths.add(WAIT_FOR_GARDEN_SIDE_UP);
+     *     paths.add(IF_GARDEN_SIDE_UP);
+     *     paths.add(LAUNCH_UNTIL_EMPTY);
+     *     paths.add(END_IF);
+     * </pre>
+     */
+    protected static final Path WAIT_FOR_GARDEN_SIDE_UP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
     /** Swing the flower extractor back IN and carry on at once. Takes no time. FLOWER does this itself at its end. */
     protected static final Path FLOWER_IN = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
@@ -559,6 +590,23 @@ public abstract class PedroAuto extends LinearOpMode {
             } else if (step == FLOWER_DWELL) {
                 // Hold still where the last path ended, then go on.
                 pathFinished = stepTimer.seconds() >= botProperties.autoFlowerDwellStepSeconds;
+            } else if (step == WAIT_UNTIL_SECONDS_LEFT) {
+                // Hold still until the auto is down to its last autoWaitUntilSecondsLeft seconds.
+                pathFinished = WaitOver(autoTimer.seconds(), botProperties);
+            } else if (step == WAIT_FOR_GARDEN_SIDE_UP) {
+                // Watch the hive until the garden side is up, or we run short of time.
+                HiveUp seen = bot.SeesHiveUp();
+                if (seen == HiveUp.GARDEN_SIDE) {
+                    mHiveUp = seen;
+                    mTipChecked = true;
+                    pathFinished = true;
+                } else if (TipWaitOver(autoTimer.seconds(), botProperties)) {
+                    mHiveUp = HiveUp.NOTHING;
+                    mTipChecked = true;
+                    pathFinished = true;
+                } else {
+                    pathFinished = false;
+                }
             } else if (step == CHECK_TIPPED) {
                 // Look at the hive until a tipped tag is seen, or the look time is up.
                 HiveUp seen = bot.SeesHiveUp();
@@ -670,7 +718,11 @@ public abstract class PedroAuto extends LinearOpMode {
                     telemetry.addData("Hive bearing off center (deg)", "%.1f (aim done within %.1f)",
                             bot.GetTagGroupBearing(), botProperties.aimDoneDegrees);
                 }
-                if (step == CHECK_TIPPED) {
+                if (step == WAIT_FOR_GARDEN_SIDE_UP) {
+                    telemetry.addData("Hive tipped", "waiting for garden side up, auto %.1f of at most %.1f s",
+                            autoTimer.seconds(),
+                            botProperties.autoLengthSeconds - botProperties.autoTipAgainSecondsLeft);
+                } else if (step == CHECK_TIPPED) {
                     telemetry.addData("Hive tipped", "looking, %.1f of at most %.1f s",
                             stepTimer.seconds(), botProperties.autoTipLookSeconds);
                 } else if (mTipChecked) {
@@ -822,11 +874,27 @@ public abstract class PedroAuto extends LinearOpMode {
         return "no";
     }
 
+    /**
+     * Is a WAIT_UNTIL_SECONDS_LEFT over? Yes once the auto has run
+     * {@code autoLengthSeconds - autoWaitUntilSecondsLeft} seconds from START.
+     */
+    static boolean WaitOver(double autoSeconds, BotProperties p) {
+        return autoSeconds >= p.autoLengthSeconds - p.autoWaitUntilSecondsLeft;
+    }
+
+    /**
+     * Has a WAIT_FOR_GARDEN_SIDE_UP run out of time? Yes once the auto has run
+     * {@code autoLengthSeconds - autoTipAgainSecondsLeft} seconds from START.
+     */
+    static boolean TipWaitOver(double autoSeconds, BotProperties p) {
+        return autoSeconds >= p.autoLengthSeconds - p.autoTipAgainSecondsLeft;
+    }
+
     /** true for any marker step: one the robot never drives (LAUNCH, FLOWER, IF_TIPPED, ...). */
     static boolean IsMarker(Path step) {
         return IsLaunch(step) || step == FLOWER || step == FLOWER_OUT || step == FLOWER_IN
-                || step == FLOWER_DWELL || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
-                || IsBranchMarker(step);
+                || step == FLOWER_DWELL || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
+                || step == WAIT_FOR_GARDEN_SIDE_UP || IsBranchMarker(step);
     }
 
     /**
@@ -851,10 +919,14 @@ public abstract class PedroAuto extends LinearOpMode {
             return "FLOWER_IN";
         } else if (step == FLOWER_DWELL) {
             return "FLOWER_DWELL";
+        } else if (step == WAIT_UNTIL_SECONDS_LEFT) {
+            return "WAIT_UNTIL_SECONDS_LEFT";
         } else if (step == INTAKE_ON) {
             return "INTAKE_ON";
         } else if (step == INTAKE_OFF) {
             return "INTAKE_OFF";
+        } else if (step == WAIT_FOR_GARDEN_SIDE_UP) {
+            return "WAIT_FOR_GARDEN_SIDE_UP";
         } else if (step == CHECK_TIPPED) {
             return "CHECK_TIPPED";
         } else if (IsBranchMarker(step)) {
@@ -993,7 +1065,8 @@ public abstract class PedroAuto extends LinearOpMode {
             mRollerOn = false;
             bot.RunIntake(mIntakeRunning);
             bot.SetIntakeRoller(false);
-        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || IsBranchMarker(step)) {
+        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || step == WAIT_UNTIL_SECONDS_LEFT
+                || step == WAIT_FOR_GARDEN_SIDE_UP || IsBranchMarker(step)) {
             // Nothing new to follow: the follower keeps holding the robot where it is.
             // CHECK_TIPPED looks at the hive in the loop.
         } else {

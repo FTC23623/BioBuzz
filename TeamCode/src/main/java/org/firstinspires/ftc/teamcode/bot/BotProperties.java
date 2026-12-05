@@ -748,6 +748,26 @@ public class BotProperties {
      * Manual: "a 30-second AUTO period"), and a robot should never end it holding its balls.
      */
     public double autoLaunchAnywayAtSeconds = 26;
+    /** How long an auto lasts, in seconds (Competition Manual: "a 30-second AUTO period"). */
+    public double autoLengthSeconds = 30;
+    /**
+     * A WAIT_UNTIL_SECONDS_LEFT step holds still until this many seconds of the auto are left.
+     * 7 (was 10, then 5): enough for the short trip from home to launch spot 3, one launch and
+     * the trip back home, after a partner has had their turn.
+     */
+    public double autoWaitUntilSecondsLeft = 7;
+    /**
+     * Autos: once the wait at home is up (WAIT_UNTIL_SECONDS_LEFT), the robot drives this many
+     * inches further toward the human player, so the intake reaches the balls. Along the way
+     * it faces (toward the x = 0 wall), so it is taken off home's x.
+     */
+    public double autoHomeNudgeIn = 3;
+    /**
+     * A WAIT_FOR_GARDEN_SIDE_UP step (Auto H) waits for the partner to tip the hive back until
+     * only this many seconds of the auto are left. Then it gives up. 12 is a guess for a
+     * launch, the garden sweep, a second launch and the drive home: CHECK on the field.
+     */
+    public double autoTipAgainSecondsLeft = 12;
     /** In an auto, how long the gates stay open at a LAUNCH step, in seconds. */
     public double autoLaunchSeconds = 2;
     /**
@@ -778,9 +798,10 @@ public class BotProperties {
     /**
      * A CHECK_TIPPED step holds still and looks at the hive for at most this long, in seconds
      * (docs/decisions/0057). A tipped tag seen sooner ends the look straight away. A guess:
-     * CHECK on the field how long the camera needs to find the tags after a stop.
+     * CHECK on the field how long the camera needs to find the tags after a stop. 1.25 (was 1):
+     * the robot is quick, so the basket can be slow to tip (coach, 2026-12-02).
      */
-    public double autoTipLookSeconds = 1;
+    public double autoTipLookSeconds = 1.25;
     /**
      * CHECK_TIPPED: true = the tag's roll must be in the "up" window below too, since the
      * hive's tags can be seen before the basket tips. false = any tag of ours counts as

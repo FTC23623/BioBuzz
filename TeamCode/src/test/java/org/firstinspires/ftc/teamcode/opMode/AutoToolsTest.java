@@ -143,4 +143,23 @@ class AutoToolsTest {
         op.mQuiet = true;
         assertFalse(op.Shows(TelemetryGroup.DRIVE));
     }
+
+    @Test
+    @DisplayName("WAIT_UNTIL_SECONDS_LEFT: over once only 7 s of the 30 s auto are left")
+    void waitUntilSecondsLeft() {
+        assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_UNTIL_SECONDS_LEFT));
+        assertEquals("WAIT_UNTIL_SECONDS_LEFT", PedroAuto.StepText(PedroAuto.WAIT_UNTIL_SECONDS_LEFT, null));
+        assertFalse(PedroAuto.WaitOver(22.9, p));
+        assertTrue(PedroAuto.WaitOver(23.0, p));
+        assertTrue(PedroAuto.WaitOver(28, p));
+    }
+
+    @Test
+    @DisplayName("waiting for the garden side gives up with autoTipAgainSecondsLeft to go")
+    void waitForGardenSideUp() {
+        assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_FOR_GARDEN_SIDE_UP));
+        assertEquals("WAIT_FOR_GARDEN_SIDE_UP", PedroAuto.StepText(PedroAuto.WAIT_FOR_GARDEN_SIDE_UP, null));
+        assertFalse(PedroAuto.TipWaitOver(17.9, p));
+        assertTrue(PedroAuto.TipWaitOver(18.0, p));
+    }
 }

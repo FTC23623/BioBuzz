@@ -40,6 +40,15 @@ public class AutoStrategyG extends FieldAuto {
      */
     static final Pose START = PoseFactory.degrees().of(53, 9, 270);
 
+    /**
+     * Garden pickup (not in the route yet): how long the row of four pollen is along the bottom
+     * wall, in inches. A PLACEHOLDER: measure the real row, with the real pollen (the manual
+     * gives the pollen size and the garden layout).
+     */
+    static final double GARDEN_ROW_IN = 20;
+    /** Garden pickup: how far before the first pollen the sweep starts, in inches, to be at speed. */
+    static final double GARDEN_RUN_UP_IN = 6;
+
     @Override
     protected Pose FieldStart() {
         return START;
@@ -75,15 +84,20 @@ public class AutoStrategyG extends FieldAuto {
         Pose launchSpot2Segment1End = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2Start = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2End = poseFactory.of(43.7238, 127, 100);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 128, 90);
-        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 128, 95);
-        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 128, 90);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
+        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 127, 95);
+        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 127, 90);
         Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
         Pose launchSpot3Segment1Start = poseFactory.of(31.3301, 120.7353, 90);
         Pose launchSpot3Segment1End = poseFactory.of(31.3301, 120.7353, 120);
-        Pose home = poseFactory.of(15.1484, 117.7445, 120);
-        // The same parking spot for the garden-side-up branch, which ends facing 300 not 120.
-        Pose bHome = poseFactory.of(15.1484, 117.7445, 300);
+        // Home left: in the loading zone, the intake faces 180, toward the drivers (the x = 0 wall),
+        // where the human player is. Both branches park here, and Auto F uses the same pose. Left
+        // is the drivers' left looking at the field (up the wall). If the human player is on the
+        // other side, change the 180.
+        Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
+        // Home right: the drivers' right end of the loading zone, 24 in closer to the garden (down
+        // the x = 0 wall). NOT USED YET.
+        Pose homeRight = poseFactory.of(homeLeft.x(), homeLeft.y() - 24, 180);
 
         Pose bLaunchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
         Pose bLaunchSpot2Segment1Start = poseFactory.of(35.8914, 18.0748, 180);
@@ -98,6 +112,33 @@ public class AutoStrategyG extends FieldAuto {
         Pose bLauchSpot3Segment1Start = poseFactory.of(33.3954, 119.2938, 270);
         Pose bLauchSpot3Segment1End = poseFactory.of(33.3954, 119.2938, 300);
 
+        // ---- Garden pickup: poses only, NOT in pathsList yet ----------------------------------
+        // The garden is the corner (0, 0): four pollen in a row along the bottom wall. Pinpoint
+        // is the robot's CENTER, so the robot has to stop short of the corner by half its own
+        // size. Facing the drivers (180, toward the x = 0 wall), the robot's LEFT side is toward
+        // the bottom wall, so:
+        //   y = half the frame width   -> left side touching the bottom wall
+        //   x = half the frame length  -> the intake touching the x = 0 wall (the corner)
+        double gardenCenterY = botProperties.frameWidthIn / 2;
+        double gardenCenterX = botProperties.frameLengthIn / 2;
+        // Where the sweep starts: a run-up before the first pollen, then the row's length.
+        Pose gardenRunUp = poseFactory.of(gardenCenterX + GARDEN_ROW_IN + GARDEN_RUN_UP_IN, gardenCenterY, 180);
+        // Where it ends: the corner, as far in as the robot's center can go.
+        Pose gardenCorner = poseFactory.of(gardenCenterX, gardenCenterY, 180);
+        //
+        // The steps it would add (from whatever spot comes before it, called "from" here):
+        //   Path toGardenRunUp = line(from, gardenRunUp)
+        //           .heading(Interpolator.piecewise().until(1, Interpolator.linear(from, gardenRunUp)));
+        //       turns to face 180 on the way, and arrives with its left side on the wall
+        //   Path gardenSweepPath = line(gardenRunUp, gardenCorner).constant(gardenCorner);
+        //       straight forward along the wall, no turning
+        //
+        //   pathsList.add(toGardenRunUp);
+        //   pathsList.add(INTAKE_ON);          // roller and transfer on BEFORE the first pollen
+        //   pathsList.add(gardenSweepPath);    // drive forward to the corner, taking the row in
+        //   pathsList.add(FLOWER_DWELL);       // a moment in the corner for the last pollen
+        //   pathsList.add(INTAKE_OFF);         // or leave it on if a launch comes next
+
         Path launchSpot1Path = line(START, launchSpot1).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1Segment1Start, launchSpot1Segment1End)));
         Path gardenFlowerPickupPath = line(launchSpot1, gardenFlowerPickup).heading(Interpolator.piecewise().until(0.5, Interpolator.linear(gardenFlowerPickupSegment1Start, gardenFlowerPickupSegment1End)).until(1, Interpolator.linear(gardenFlowerPickupSegment2Start, gardenFlowerPickupSegment2End)));
         Path gardenFlowerPickupIntakePath = line(gardenFlowerPickup, gardenFlowerPickupIntake).constant(gardenFlowerPickupIntake);
@@ -105,9 +146,25 @@ public class AutoStrategyG extends FieldAuto {
         Path launchSpot2Path = line(tipDetectSpot, launchSpot2).heading(Interpolator.piecewise().until(0.25, Interpolator.linear(launchSpot2Segment1Start, launchSpot2Segment1End)).until(1, Interpolator.linear(launchSpot2Segment2Start, launchSpot2Segment2End)));
         Path homeFlowerPickupPath = line(launchSpot2, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickupSegment1Start, homeFlowerPickupSegment1End)));
         Path launchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3Segment1Start, launchSpot3Segment1End)));
-        Path homePath = line(launchSpot3, home).constant(home);
         // Each branch parks from where IT ended: launchSpot3 for flower side up, bLauchSpot3 for garden side up.
-        Path bHomePath = line(bLauchSpot3, bHome).constant(bHome);
+        Path homePath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
+        Path bHomePath = line(bLauchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(bLauchSpot3, homeLeft)));
+        // Flower side up, with 7 s left: out from home to launch spot 3 for one more launch, and back.
+        // First, once the wait is up: autoHomeNudgeIn (3) closer to the human player, still facing them.
+        Pose homeCloser = poseFactory.of(homeLeft.x() - botProperties.autoHomeNudgeIn, homeLeft.y(), 180);
+        Path homeNudgePath = line(homeLeft, homeCloser).constant(homeCloser);
+        Path homeToLaunchPath = line(homeCloser, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeCloser, launchSpot3)));
+        Path launchToHomePath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
+
+        // ---- PARK HOME RIGHT instead of home left ----------------------------------------------
+        // Uncomment ALL six lines below together. They move both parks, and the human player
+        // part at the end, to homeRight.
+        // homePath = line(launchSpot3, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeRight)));
+        // bHomePath = line(bLauchSpot3, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(bLauchSpot3, homeRight)));
+        // homeCloser = poseFactory.of(homeRight.x() - botProperties.autoHomeNudgeIn, homeRight.y(), 180);
+        // homeNudgePath = line(homeRight, homeCloser).constant(homeCloser);
+        // homeToLaunchPath = line(homeCloser, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeCloser, launchSpot3)));
+        // launchToHomePath = line(launchSpot3, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeRight)));
 
 
         Path bLaunchSpot2Path = line(tipDetectSpot, bLaunchSpot2).heading(Interpolator.piecewise().until(1, Interpolator.linear(bLaunchSpot2Segment1Start, bLaunchSpot2Segment1End)));
@@ -154,6 +211,20 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(INTAKE_OFF);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(bHomePath);
+        pathsList.add(END_IF);
+
+        // Both routes are home now, whichever way the hive tipped. Run the intake, facing the
+        // human player, and wait until 7 s are left (the partner goes first). Then, if the
+        // flower side is up (the answer from the tip check above), launch what the human
+        // player gave us, and go back home.
+        pathsList.add(INTAKE_ON);
+        pathsList.add(WAIT_UNTIL_SECONDS_LEFT);
+        pathsList.add(homeNudgePath);            // a little closer, so the intake reaches the balls
+        pathsList.add(CHECK_TIPPED);
+        pathsList.add(IF_FLOWER_SIDE_UP);
+        pathsList.add(homeToLaunchPath);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(launchToHomePath);
         pathsList.add(END_IF);
 
         return pathsList;
