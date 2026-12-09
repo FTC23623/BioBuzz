@@ -32,17 +32,16 @@ import org.firstinspires.ftc.teamcode.objects.Subsystem;
  * about the launcher, not the operator (docs/decisions/0037). Square still wins over both:
  * reverse is for jams.
  *
- * <p><b>Auto-reject</b> (docs/decisions/0040, needs {@code pollenAutoReject}): while
- * {@code rejectAtBallCount} (4) or more balls are on the pollen and nectar switches together
- * the robot is full, and running the intake runs the intake roller BACKWARD, so no ball can
- * come in. The transfer still runs forward, to hold the balls against the switches so the
- * count stays true, until {@code rejectTransferBallCount} (5) are seen: then it runs backward
- * too. The count is every pollen and nectar switch added together, so it doesn't matter which
- * ones the balls are on. It lifts the moment the count drops below 4. A robot with no ball
- * switches watches the pollen switch instead: pollen detected for {@code pollenRejectAfterSeconds}
+ * <p><b>Auto-reject</b> (docs/decisions/0040, needs {@code pollenAutoReject}): with
+ * {@code rejectAtBallCount} (4) or more balls on the pollen and nectar switches together, the
+ * robot is full: running the intake runs the intake roller BACKWARD, so no ball can come in,
+ * and the transfer keeps pushing forward to hold the balls against the switches. It carries on
+ * {@code rejectReverseHoldSeconds} after the count drops. With {@code rejectTransferBallCount}
+ * (5) or more, the transfer also blips backward for {@code rejectFullTransferBlipSeconds},
+ * once, so the extra ball can drop back. A launch ends both. A robot with no ball switches
+ * watches the pollen switch instead: pollen detected for {@code pollenRejectAfterSeconds}
  * spits the ball out for {@code pollenRejectSeconds}, then the operator's intake and transfer
- * stop, and stay stopped until cross is
- * let go. Launching and square are never interrupted.
+ * stop, and stay stopped until cross is let go. Launching and square are never interrupted.
  *
  * <p>Each roller has its own speed in BotProperties: {@code intakeRpm}, {@code transferRpm},
  * and the backward ones {@code intakeReverseRpm}, {@code transferReverseRpm}. They are read
@@ -74,6 +73,15 @@ public class Intake implements Subsystem {
     /** true while the intake is spitting an extra ball out. */
     private boolean mRejecting = false;
     private final ElapsedTime mRejectTimer = new ElapsedTime();
+    /** Has a full reject run since the last launch, for the intake roller and for the transfer. */
+    private boolean mIntakeBackedOut = false;
+    /** How long since each one was last too full: it keeps reversing a while after. */
+    private final ElapsedTime mIntakeBackTimer = new ElapsedTime();
+    /** true once this over-full has had its short transfer blip, so it only gets one. */
+    private boolean mFullBlipDone = false;
+    private final ElapsedTime mFullBlipTimer = new ElapsedTime();
+    /** How long since the switches last showed rejectTransferBallCount (5) or more. */
+    private final ElapsedTime mAtLimitTimer = new ElapsedTime();
     /** true after a reject, until the operator lets go of cross. */
     private boolean mBlocked = false;
     /**
@@ -140,6 +148,36 @@ public class Intake implements Subsystem {
     @Override
     public void Process() {
         WatchForAnExtraBall();
+        // Full (4): the intake roller backs out, and keeps on rejectReverseHoldSeconds after
+        // the count drops. The transfer keeps pushing forward.
+        boolean full = IsRunning() && FullLock();
+        boolean overFull = full && mBallSensors.BallsSeen() >= mProperties.rejectTransferBallCount;
+        if (full) {
+            mIntakeBackedOut = true;
+            mIntakeBackTimer.reset();
+        }
+        // Over full (5 or more): the transfer also blips backward, once, for
+        // rejectFullTransferBlipSeconds. Ready again once the count has stayed under 5 for
+        // rejectReverseHoldSeconds, or after a launch.
+        boolean atLimit = UsesBallSwitches() && mBallSensors.BallsSeen() >= mProperties.rejectTransferBallCount;
+        if (atLimit) {
+            mAtLimitTimer.reset();
+        } else if (mAtLimitTimer.seconds() >= mProperties.rejectReverseHoldSeconds) {
+            mFullBlipDone = false;
+        }
+        if (overFull && !mFullBlipDone) {
+            mFullBlipDone = true;
+            mFullBlipTimer.reset();
+        }
+        if (IsLaunching() || IsGateOpening()) {
+            // A launch ends the reverse for good.
+            mFullBlipDone = false;
+            mIntakeBackedOut = false;
+        }
+        double hold = mProperties.rejectReverseHoldSeconds;
+        boolean backIntake = full || (mIntakeBackedOut && mIntakeBackTimer.seconds() < hold);
+        boolean backTransfer = backIntake && mFullBlipDone
+                && mFullBlipTimer.seconds() < mProperties.rejectFullTransferBlipSeconds;
         if (mBlipRpm != 0) {
             mIntake.SetRpm(mBlipRpm);
             mTransfer.SetRpm(0);
@@ -163,16 +201,20 @@ public class Intake implements Subsystem {
             // steady rate. The transfer feeds, the intake pushes up any ball stuck below it.
             mIntake.SetRpm(IntakeRoller(mProperties.intakeRpm * mProperties.launchFeedIntakeScale));
             mTransfer.SetRpm(mProperties.transferRpm * mProperties.launchFeedTransferScale);
-        } else if (IsRunning() && FullLock()) {
+        } else if (backIntake) {
             // Full: the intake roller backs out whatever comes in, and the transfer keeps
             // pushing forward so the balls sit against the switches and the count stays true.
             // With rejectTransferBallCount (5) or more, one is past the limit: the transfer backs
             // out too, so the extra ball can go back down whichever switch it is on.
             mIntake.SetRpm(IntakeRoller(-mProperties.intakeReverseRpm));
-            if (mBallSensors.BallsSeen() >= mProperties.rejectTransferBallCount) {
+            // Both carry on for rejectReverseHoldSeconds after the count drops, even if cross
+            // has been let go.
+            if (backTransfer) {
                 mTransfer.SetRpm(-mProperties.transferReverseRpm);
-            } else {
+            } else if (IsRunning()) {
                 mTransfer.SetRpm(mProperties.transferRpm);
+            } else {
+                mTransfer.SetRpm(0);
             }
         } else if (mRejecting) {
             // One ball too many (no ball switches): spit it out the bottom, keep the rest moving up.

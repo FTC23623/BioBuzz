@@ -71,6 +71,25 @@ public final class AimAssist {
     }
 
     /**
+     * The extra side offset that grows the farther to the side the robot stands, added to
+     * {@link #SideOffset}. Same sign: left of the hive positive.
+     *
+     * <pre>
+     *     0.05 per degree, center 2.5, most 2:
+     *     22.5 deg left:  +1.0     22.5 deg right: -1.0     60 deg left: +2 (the most)
+     * </pre>
+     *
+     * @param sideDeg   which side of the hive the robot stands, left positive. 0 = not known.
+     * @param perDeg    degrees of aim per degree past the center ({@code aimSideGrowPerDeg})
+     * @param centerDeg within this of straight in front, nothing ({@code aimSideCenterDeg})
+     * @param maxDeg    the most it adds ({@code aimSideGrowMaxDeg})
+     */
+    public static double SideGrow(double sideDeg, double perDeg, double centerDeg, double maxDeg) {
+        double past = Math.max(0, Math.abs(sideDeg) - centerDeg);
+        return Math.signum(sideDeg) * Math.min(past * perDeg, maxDeg);
+    }
+
+    /**
      * The drive that keeps the robot the same distance from the tag while it arcs around
      * it. Strafing sideways on its own slowly carries the robot away from the tag; this
      * pulls it back in.

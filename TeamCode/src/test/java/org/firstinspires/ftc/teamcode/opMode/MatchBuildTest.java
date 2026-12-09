@@ -30,7 +30,8 @@ class MatchBuildTest {
             "AutoStrategyF", "AutoStrategyFBlue", "AutoStrategyFRed",
             "AutoStrategyG", "AutoStrategyGBlue", "AutoStrategyGRed",
             "AutoStrategyH", "AutoStrategyHBlue", "AutoStrategyHRed",
-            "AutoStrategyI", "AutoStrategyIBlue", "AutoStrategyIRed",
+            "AutoStrategyGold", "AutoStrategyGoldBlue", "AutoStrategyGoldRed",
+            "AutoRpmSurvey",
             "HyDrive", "HyDriveBlue", "HyDriveRed"};
 
     private static List<String> Excluded() throws IOException {

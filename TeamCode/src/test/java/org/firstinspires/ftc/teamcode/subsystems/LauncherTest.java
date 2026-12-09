@@ -717,4 +717,23 @@ class LauncherTest {
         l.Process();
         Mockito.verifyNoInteractions(screen);
     }
+
+    @Test
+    @DisplayName("a fixed spot speed beats the camera; 0 leaves that launcher on the camera; clear goes back")
+    void fixedRpm() {
+        properties.launcherRangeTuning = true;
+        tagAt(120);
+        launcher.Process();
+        double cameraPollen = launcher.GetPollenTargetRpm();
+        double cameraNectar = launcher.GetNectarTargetRpm();
+        launcher.SetFixedRpm(2500, 0);
+        assertEquals(2500, launcher.GetPollenTargetRpm(), EPS);
+        launcher.Process();
+        assertEquals(2500, launcher.GetPollenTargetRpm(), EPS);
+        assertEquals(cameraNectar, launcher.GetNectarTargetRpm(), EPS);
+        assertEquals(cameraPollen, launcher.GetCameraPollenRpm(), EPS);
+        launcher.ClearFixedRpm();
+        launcher.Process();
+        assertEquals(cameraPollen, launcher.GetPollenTargetRpm(), EPS);
+    }
 }

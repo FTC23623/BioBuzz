@@ -159,7 +159,32 @@ class AutoToolsTest {
     void waitForGardenSideUp() {
         assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_FOR_GARDEN_SIDE_UP));
         assertEquals("WAIT_FOR_GARDEN_SIDE_UP", PedroAuto.StepText(PedroAuto.WAIT_FOR_GARDEN_SIDE_UP, null));
-        assertFalse(PedroAuto.TipWaitOver(17.9, p));
-        assertTrue(PedroAuto.TipWaitOver(18.0, p));
+        assertFalse(PedroAuto.TipWaitOver(21.4, p));
+        assertTrue(PedroAuto.TipWaitOver(21.5, p));
+    }
+
+    @Test
+    @DisplayName("WAIT_FOR_FLOWER_SIDE_UP is a stop, not a drive")
+    void waitForFlowerSideUp() {
+        assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_FOR_FLOWER_SIDE_UP));
+        assertEquals("WAIT_FOR_FLOWER_SIDE_UP", PedroAuto.StepText(PedroAuto.WAIT_FOR_FLOWER_SIDE_UP, null));
+    }
+
+    @Test
+    @DisplayName("plain launches correct their aim; LAUNCH_WHEN_TAG_SEEN keeps its own wait")
+    void launchesCorrectAim() {
+        assertTrue(PedroAuto.CorrectsAim(PedroAuto.LAUNCH, p));
+        assertTrue(PedroAuto.CorrectsAim(PedroAuto.LAUNCH_UNTIL_EMPTY, p));
+        assertFalse(PedroAuto.CorrectsAim(PedroAuto.LAUNCH_WHEN_TAG_SEEN, p));
+        assertFalse(PedroAuto.CorrectsAim(PedroAuto.INTAKE_ON, p));
+    }
+
+    @Test
+    @DisplayName("FLOWER retries once, only when no ball came in and the switches can tell")
+    void flowerRetry() {
+        assertTrue(PedroAuto.FlowerNeedsRetry(false, true, 2, 2, p));
+        assertFalse(PedroAuto.FlowerNeedsRetry(false, true, 2, 3, p));
+        assertFalse(PedroAuto.FlowerNeedsRetry(true, true, 2, 2, p));
+        assertFalse(PedroAuto.FlowerNeedsRetry(false, false, 0, 0, p));
     }
 }

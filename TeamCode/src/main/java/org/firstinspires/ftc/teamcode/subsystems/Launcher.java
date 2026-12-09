@@ -87,6 +87,12 @@ public class Launcher implements Subsystem {
     // (coach, 2026-11-03). An auto never calls HandleUserInput, so it keeps following.
     private boolean mFromGamepad = false;
     private boolean mOperatorAiming = false;
+    /** A fixed speed for this launch spot (an auto's LaunchSpots), RPM. NaN = the camera sets it. */
+    private double mFixedPollenRpm = Double.NaN;
+    private double mFixedNectarRpm = Double.NaN;
+    /** What the camera's distance last asked for, fixed speed or not, RPM. NaN = not yet. */
+    private double mCameraPollenRpm = Double.NaN;
+    private double mCameraNectarRpm = Double.NaN;
     /** What the distance table last said, for the Driver Station. */
     private String mRangeStatus = "no tag seen yet";
     /** Steady range: the step start, in inches, the speed is held on. NaN = none yet. */
@@ -302,10 +308,15 @@ public class Launcher implements Subsystem {
         mNectarRpmTable.UpdateNectarFrom(mProperties);
         double pollenTableRpm = mRpmTable.Rpm(stepIn);
         double nectarTableRpm = mNectarRpmTable.Rpm(stepIn);
+        mCameraPollenRpm = KeepInRange(pollenTableRpm + mProperties.launcherRangeTrimRpm);
+        mCameraNectarRpm = KeepInRange(nectarTableRpm + mProperties.nectarRangeTrimRpm);
         String pollenPart;
         if (pollenLocked) {
             String why = pollenSettling ? "LOCKED to settle" : "LOCKED for the launch";
             pollenPart = String.format(Locale.US, "pollen %s, holding %.0f", why, mProperties.pollenLauncherRpm);
+        } else if (!Double.isNaN(mFixedPollenRpm)) {
+            mProperties.pollenLauncherRpm = mFixedPollenRpm;
+            pollenPart = String.format(Locale.US, "pollen FIXED %.0f (camera %.0f)", mFixedPollenRpm, mCameraPollenRpm);
         } else {
             mProperties.pollenLauncherRpm = KeepInRange(pollenTableRpm + mProperties.launcherRangeTrimRpm);
             pollenPart = String.format(Locale.US, "pollen %.0f trim %+.0f = %.0f",
@@ -315,6 +326,9 @@ public class Launcher implements Subsystem {
         if (nectarLocked) {
             String why = nectarSettling ? "LOCKED to settle" : "LOCKED for the launch";
             nectarPart = String.format(Locale.US, "nectar %s, holding %.0f", why, mProperties.nectarLauncherRpm);
+        } else if (!Double.isNaN(mFixedNectarRpm)) {
+            mProperties.nectarLauncherRpm = mFixedNectarRpm;
+            nectarPart = String.format(Locale.US, "nectar FIXED %.0f (camera %.0f)", mFixedNectarRpm, mCameraNectarRpm);
         } else {
             mProperties.nectarLauncherRpm = KeepInRange(nectarTableRpm + mProperties.nectarRangeTrimRpm);
             nectarPart = String.format(Locale.US, "nectar %.0f trim %+.0f = %.0f",
@@ -461,6 +475,37 @@ public class Launcher implements Subsystem {
 
     private double KeepInRange(double rpm) {
         return Math.max(0, Math.min(rpm, mProperties.launcherMaxRpm));
+    }
+
+    /**
+     * Autos: hold these speeds instead of following the camera, until ClearFixedRpm. 0 (or
+     * less) for a launcher leaves that one on the camera. A launch already locked keeps its
+     * speed until the gates close.
+     */
+    public void SetFixedRpm(double pollenRpm, double nectarRpm) {
+        mFixedPollenRpm = pollenRpm > 0 ? KeepInRange(pollenRpm) : Double.NaN;
+        mFixedNectarRpm = nectarRpm > 0 ? KeepInRange(nectarRpm) : Double.NaN;
+        if (!Double.isNaN(mFixedPollenRpm) && !mSettle.IsActive()) {
+            mProperties.pollenLauncherRpm = mFixedPollenRpm;
+        }
+        if (!Double.isNaN(mFixedNectarRpm) && !mNectarSettle.IsActive()) {
+            mProperties.nectarLauncherRpm = mFixedNectarRpm;
+        }
+    }
+
+    /** Back to the camera for both launchers. */
+    public void ClearFixedRpm() {
+        mFixedPollenRpm = Double.NaN;
+        mFixedNectarRpm = Double.NaN;
+    }
+
+    /** What the camera's distance last asked for, even while a fixed speed holds. NaN = not yet. */
+    public double GetCameraPollenRpm() {
+        return mCameraPollenRpm;
+    }
+
+    public double GetCameraNectarRpm() {
+        return mCameraNectarRpm;
     }
 
     public double GetPollenTargetRpm() {

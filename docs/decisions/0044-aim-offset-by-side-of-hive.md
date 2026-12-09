@@ -45,3 +45,16 @@ The offset's direction follows which side of the hive the robot stands:
 - Right in front, there is no offset. Before, it was always the full offset to the right.
 - Tests: `AimAssistTest` (the flip and the band), `VisionLimelightTest` (the side's sign),
   `DriveAimTest`, `LaunchGatesTest` and `LaunchSpinUpTest` (both sides).
+
+## Update, 2026-12-05: the offset grows with the angle
+
+At a competition the coach saw that the farther LEFT of the hive the robot stands, the more
+it needs to aim right, and the other way round on the right. So on top of
+`aimHiveBearingDeg`, `AimAssist.SideGrow` adds `aimSideGrowPerDeg` (0.075, was 0.05) for each degree
+around the hive past `aimSideCenterDeg`, at most `aimSideGrowMaxDeg` (3, was 2). 0 turns it off.
+The numbers are a guess: TUNE from far out on each side.
+
+## Update, 2026-12-05: one aim for both launchers
+
+`aimSameForBoth` (on) makes pollen, nectar and both use the aim BOTH already used: between
+the two launchers. The team mostly launches both together. Speeds stay separate.

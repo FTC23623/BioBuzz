@@ -24,6 +24,9 @@ import org.firstinspires.ftc.teamcode.objects.AimAssist;
  * same for both) plus the launcher offset ({@link #LauncherOffsetDeg}: each launcher sits
  * 2 inches to one side of the camera, so pollen and nectar aim opposite ways). Nectar also
  * turns {@code nectarAimLeftDeg} (1) further left.
+ *
+ * <p>With {@code aimSameForBoth} on (today), pollen, nectar and both all aim at the same
+ * spot: the one between the two. Each launcher still has its own speed.
  */
 public enum LaunchChoice {
     NONE,
@@ -110,13 +113,20 @@ public enum LaunchChoice {
      * @param rangeIn inches from the camera to the tag. 0 or less = not known.
      */
     public double AimAtDeg(double sideDeg, double rangeIn, BotProperties p) {
-        if (this == BOTH) {
+        if (this == BOTH || p.aimSameForBoth) {
             // Between the two: with the launchers on opposite sides of the camera their
             // offsets mostly cancel, leaving the side offset and half of nectar's extra turn.
-            return (POLLEN.AimAtDeg(sideDeg, rangeIn, p) + NECTAR.AimAtDeg(sideDeg, rangeIn, p)) / 2
+            return (POLLEN.OwnAimAtDeg(sideDeg, rangeIn, p) + NECTAR.OwnAimAtDeg(sideDeg, rangeIn, p)) / 2
                     + p.bothAimOffsetDeg;
         }
+        return OwnAimAtDeg(sideDeg, rangeIn, p);
+    }
+
+    /** This one launcher's own aim spot, used when {@code aimSameForBoth} is off. */
+    private double OwnAimAtDeg(double sideDeg, double rangeIn, BotProperties p) {
         double side = AimAssist.SideOffset(sideDeg, p.aimHiveBearingDeg, p.aimSideCenterDeg);
+        // Farther to the side needs a bit more.
+        side = side + AimAssist.SideGrow(sideDeg, p.aimSideGrowPerDeg, p.aimSideCenterDeg, p.aimSideGrowMaxDeg);
         double aimAt = side + LauncherOffsetDeg(rangeIn, p);
         if (this == NECTAR) {
             aimAt = aimAt - p.nectarAimLeftDeg;

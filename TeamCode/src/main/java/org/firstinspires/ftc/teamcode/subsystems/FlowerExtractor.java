@@ -33,6 +33,8 @@ public class FlowerExtractor implements Subsystem {
     private final Servo mServo;
 
     private boolean mDeployHeld = false;
+    /** An auto may deploy it a few degrees short of flowerExtractorOpen (a FLOWER retry). */
+    private double mLessDeg = 0;
 
     public FlowerExtractor(HydraOpMode op, BotProperties properties, Gamepad gamepad) {
         mOp = op;
@@ -64,7 +66,10 @@ public class FlowerExtractor implements Subsystem {
     public void Process() {
         String state = "stored";
         if (mDeployHeld) {
-            SetPosition(mProperties.flowerExtractorOpen);
+            // Toward stored by mLessDeg (0 unless an auto asked for less).
+            double less = LaunchServoTuner.DegreesToPosition(mLessDeg, mProperties.launchServoRangeDeg);
+            double toward = Math.signum(mProperties.flowerExtractorClosed - mProperties.flowerExtractorOpen);
+            SetPosition(mProperties.flowerExtractorOpen + toward * less);
             state = "DEPLOYED";
         } else {
             SetPosition(mProperties.flowerExtractorClosed);
@@ -76,7 +81,13 @@ public class FlowerExtractor implements Subsystem {
 
     /** true: deployed. false: stored. An auto could call this. */
     public void SetDeployed(boolean deployed) {
+        SetDeployed(deployed, 0);
+    }
+
+    /** Deployed this many degrees short of flowerExtractorOpen (toward stored). */
+    public void SetDeployed(boolean deployed, double lessDeg) {
         mDeployHeld = deployed;
+        mLessDeg = lessDeg;
     }
 
     public boolean IsDeployed() {

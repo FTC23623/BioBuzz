@@ -13,6 +13,11 @@ import org.junit.jupiter.api.Test;
 class LaunchSpinUpTest {
     private final BotProperties properties = new BotProperties();
 
+    {
+        // These tests check each launcher's own aim.
+        properties.aimSameForBoth = false;
+    }
+
     @Test
     @DisplayName("pollen wheel at 2950 RPM or more: open, first launch or not")
     void fastEnoughOpens() {
@@ -65,6 +70,7 @@ class LaunchSpinUpTest {
     @DisplayName("auto aim, side offset only: left of the hive turns 1 deg right, right of it 1 deg left, in front none")
     void autoAimHeading() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.launcherSideOffsetIn = 0;   // no launcher offset: the side part alone
         Assertions.assertEquals(Math.toRadians(-1), PedroAuto.AimHeading(0, 0, 20, 120, properties), 1e-9);
         Assertions.assertEquals(Math.toRadians(1), PedroAuto.AimHeading(0, 0, -20, 120, properties), 1e-9);
@@ -75,6 +81,7 @@ class LaunchSpinUpTest {
     @DisplayName("auto aim adds the pollen launcher's offset: in front of the hive at 110 in, turn atan(2/110) right")
     void autoAimHeadingPollenOffset() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         double launcherDeg = Math.toDegrees(Math.atan(2.0 / 110));
         Assertions.assertEquals(Math.toRadians(-launcherDeg), PedroAuto.AimHeading(0, 0, 0, 110, properties), 1e-9);
         // Left of the hive: the side part and the launcher part add up.

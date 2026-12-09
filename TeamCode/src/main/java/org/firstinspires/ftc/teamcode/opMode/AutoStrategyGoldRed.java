@@ -4,14 +4,14 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.teamcode.types.Alliance;
 
 /**
- * BACKUP: {@link AutoStrategyI}, always on the red alliance. The alliance magnet is
+ * BACKUP: {@link AutoStrategyGold}, always on the red alliance. The alliance magnet is
  * not read. Pick this only if the magnet sensor is not working (docs/decisions/0021). At the
  * end it picks HyDrive Red (backup), the TeleOp that is also always red.
  */
-@Autonomous(name = "Red: " + AutoStrategyI.NAME, group = "Red",
+@Autonomous(name = "Red: " + AutoStrategyGold.NAME, group = "Red",
         preselectTeleOp = HyDrive.RED_NAME)
-public class AutoStrategyIRed extends AutoStrategyI {
-    public AutoStrategyIRed() {
+public class AutoStrategyGoldRed extends AutoStrategyGold {
+    public AutoStrategyGoldRed() {
         botProperties.allianceOverride = Alliance.RED;
     }
 }

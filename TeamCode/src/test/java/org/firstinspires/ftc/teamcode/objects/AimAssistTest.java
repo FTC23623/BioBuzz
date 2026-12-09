@@ -147,4 +147,13 @@ class AimAssistTest {
         assertEquals(0, AimAssist.SideOffset(-5, 3, 5), EPS);
         assertEquals(0, AimAssist.SideOffset(0, 3, 5), EPS);
     }
+
+    @Test
+    void sideOffsetGrowsFartherToTheSide() {
+        assertEquals(1.0, AimAssist.SideGrow(22.5, 0.05, 2.5, 2), EPS);
+        assertEquals(-1.0, AimAssist.SideGrow(-22.5, 0.05, 2.5, 2), EPS);
+        assertEquals(2.0, AimAssist.SideGrow(60, 0.05, 2.5, 2), EPS);
+        assertEquals(0, AimAssist.SideGrow(2, 0.05, 2.5, 2), EPS);
+        assertEquals(0, AimAssist.SideGrow(0, 0.05, 2.5, 2), EPS);
+    }
 }

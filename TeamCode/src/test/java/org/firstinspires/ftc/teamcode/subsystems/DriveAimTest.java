@@ -37,6 +37,11 @@ import org.mockito.Mockito;
 class DriveAimTest {
     private static final double EPS = 1e-9;
     private final BotProperties properties = new BotProperties();
+
+    {
+        // These tests check each launcher's own aim.
+        properties.aimSameForBoth = false;
+    }
     private final Map<String, double[]> power = new LinkedHashMap<>();
     private HydraOpMode op;
     private Gamepad gamepad;
@@ -544,6 +549,7 @@ class DriveAimTest {
     @DisplayName("left of the hive: with the hive dead ahead, the robot turns right until the hive sits 1 deg left")
     void pollenOffsetTurnsRight() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimDoneDegrees = 0.1;
         tagAt(0);
         when(vision.GetSideDegrees()).thenReturn(20.0);
@@ -561,6 +567,7 @@ class DriveAimTest {
     @DisplayName("right of the hive: the offset flips, the robot turns left until the hive sits 1 deg right")
     void rightSideTurnsLeft() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimDoneDegrees = 0.1;
         tagAt(0);
         when(vision.GetSideDegrees()).thenReturn(-20.0);
@@ -599,6 +606,7 @@ class DriveAimTest {
     @DisplayName("the side offset is the SAME for nectar: left of the hive (no launcher offset), nectar turns right like pollen")
     void nectarSideOffsetSameAsPollen() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimDoneDegrees = 0.1;
         tagAt(0);
         when(vision.GetSideDegrees()).thenReturn(20.0);

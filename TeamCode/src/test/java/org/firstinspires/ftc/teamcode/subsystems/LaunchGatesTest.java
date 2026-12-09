@@ -35,6 +35,11 @@ import org.junit.jupiter.api.Test;
 @DisplayName("LaunchGates")
 class LaunchGatesTest {
     private final BotProperties properties = new BotProperties();
+
+    {
+        // These tests check each launcher's own aim.
+        properties.aimSameForBoth = false;
+    }
     private Servo pollen;
     private Servo nectar;
     private Gamepad gamepad;
@@ -536,6 +541,7 @@ class LaunchGatesTest {
     @DisplayName("left of the hive: locked when the hive sits 1 deg left, not when it is 1 deg right")
     void lockUsesThePollenOffset() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimDoneDegrees = 0.5;
         when(vision.GetSideDegrees()).thenReturn(20.0);
         when(vision.GetGroupBearing()).thenReturn(1.2);
@@ -548,6 +554,7 @@ class LaunchGatesTest {
     @DisplayName("right of the hive: the offset flips, locked when the hive sits 1 deg right")
     void lockOffsetFlipsOnTheRight() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimDoneDegrees = 0.5;
         when(vision.GetSideDegrees()).thenReturn(-20.0);
         when(vision.GetGroupBearing()).thenReturn(-1.2);

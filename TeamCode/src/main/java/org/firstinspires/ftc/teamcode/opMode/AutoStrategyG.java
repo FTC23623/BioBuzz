@@ -48,6 +48,11 @@ public class AutoStrategyG extends FieldAuto {
     static final double GARDEN_ROW_IN = 20;
     /** Garden pickup: how far before the first pollen the sweep starts, in inches, to be at speed. */
     static final double GARDEN_RUN_UP_IN = 6;
+    /**
+     * Garden pickup: how far PAST the worked-out corner the sweep aims, in inches, toward the
+     * x = 0 wall (coach, 2026-12-05). The wall may stop the robot first.
+     */
+    static final double GARDEN_PUSH_IN = 3;
 
     @Override
     protected Pose FieldStart() {
@@ -84,9 +89,9 @@ public class AutoStrategyG extends FieldAuto {
         Pose launchSpot2Segment1End = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2Start = poseFactory.of(43.7238, 127, 65);
         Pose launchSpot2Segment2End = poseFactory.of(43.7238, 127, 100);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
-        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 127, 95);
-        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 127, 90);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 126, 90);
+        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 126, 95);
+        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 126, 90);
         Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
         Pose launchSpot3Segment1Start = poseFactory.of(31.3301, 120.7353, 90);
         Pose launchSpot3Segment1End = poseFactory.of(31.3301, 120.7353, 120);
@@ -95,9 +100,9 @@ public class AutoStrategyG extends FieldAuto {
         // is the drivers' left looking at the field (up the wall). If the human player is on the
         // other side, change the 180.
         Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
-        // Home right: the drivers' right end of the loading zone, 24 in closer to the garden (down
+        // Home right: the drivers' right end of the loading zone, 26 in closer to the garden (down
         // the x = 0 wall). NOT USED YET.
-        Pose homeRight = poseFactory.of(homeLeft.x(), homeLeft.y() - 24, 180);
+        Pose homeRight = poseFactory.of(homeLeft.x(), homeLeft.y() - 26, 180);
 
         Pose bLaunchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
         Pose bLaunchSpot2Segment1Start = poseFactory.of(35.8914, 18.0748, 180);
@@ -198,6 +203,7 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(INTAKE_OFF);
         pathsList.add(launchSpot3Path);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(homePath);
         pathsList.add(IF_GARDEN_SIDE_UP);
         pathsList.add(bLaunchSpot2Path);
@@ -210,6 +216,7 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(bLauchSpot3Path);
         pathsList.add(INTAKE_OFF);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(bHomePath);
         pathsList.add(END_IF);
 
@@ -224,6 +231,7 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(IF_FLOWER_SIDE_UP);
         pathsList.add(homeToLaunchPath);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(launchToHomePath);
         pathsList.add(END_IF);
 

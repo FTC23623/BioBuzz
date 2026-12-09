@@ -19,6 +19,11 @@ import org.junit.jupiter.api.Test;
 class LaunchChoiceTest {
     private static final double EPS = 1e-9;
     private final BotProperties properties = new BotProperties();
+
+    {
+        // These tests check each launcher's own aim.
+        properties.aimSameForBoth = false;
+    }
     private Gamepad operator;
 
     @BeforeEach
@@ -191,6 +196,7 @@ class LaunchChoiceTest {
     @DisplayName("aim spot = side offset (same for both, flips with the side) + launcher offset (never flips)")
     void aimAtAddsBothParts() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimSideCenterDeg = 5;
         properties.launcherSideOffsetIn = 2;
         double launcher = Math.toDegrees(Math.atan(2.0 / 110));
@@ -208,6 +214,7 @@ class LaunchChoiceTest {
     @DisplayName("nectarAimLeftDeg: nectar's aim spot moves that much right (the robot turns left); pollen's does not")
     void nectarTurnsFurtherLeft() {
         properties.aimHiveBearingDeg = 1;
+        properties.aimSideGrowPerDeg = 0;
         properties.aimSideCenterDeg = 5;
         properties.launcherSideOffsetIn = 2;
         double pollenBefore = LaunchChoice.POLLEN.AimAtDeg(20, 110, properties);
@@ -225,10 +232,19 @@ class LaunchChoiceTest {
     @DisplayName("today's numbers: side 1.5, launchers 2 in apart from the camera, pollen on the left, aim done within 0.5")
     void todaysAimNumbers() {
         BotProperties today = new BotProperties();
-        assertEquals(1.5, today.aimHiveBearingDeg, EPS);
+        assertEquals(2.5, today.aimHiveBearingDeg, EPS);
         assertEquals(2.0, today.launcherSideOffsetIn, EPS);
         assertEquals(0.9, today.launcherOffsetNoRangeDeg, EPS);
         assertEquals(true, today.pollenLeftOfCamera);
         assertEquals(0.5, today.aimDoneDegrees, EPS);
+    }
+
+    @Test
+    @DisplayName("aimSameForBoth: pollen, nectar and both aim at the same spot")
+    void oneAimForBothLaunchers() {
+        BotProperties p = new BotProperties();
+        double both = LaunchChoice.BOTH.AimAtDeg(20, 110, p);
+        assertEquals(both, LaunchChoice.POLLEN.AimAtDeg(20, 110, p), EPS);
+        assertEquals(both, LaunchChoice.NECTAR.AimAtDeg(20, 110, p), EPS);
     }
 }

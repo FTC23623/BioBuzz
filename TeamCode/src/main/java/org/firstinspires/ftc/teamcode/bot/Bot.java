@@ -139,7 +139,7 @@ public class Bot {
             "driveNormal", "driveSlow", "driveStrafeGain", "driveMotorSlewRate",
             "driveShapesSticks", "driveStickDeadzone", "driveStickCurve", "driveSquareSticks", "driveAxisSnapDeg",
             "driveSwappedTurnGain", "driveTightTurnGain", "driveDriftSideGain", "driveDriftRearGain",
-            "aimKP", "aimMaxRotate", "aimDoneDegrees", "aimHiveBearingDeg", "launcherSideOffsetIn", "launcherOffsetNoRangeDeg", "pollenLeftOfCamera", "nectarAimLeftDeg", "aimSideCenterDeg", "aimSideReversed",
+            "aimKP", "aimMaxRotate", "aimDoneDegrees", "aimHiveBearingDeg", "launcherSideOffsetIn", "launcherOffsetNoRangeDeg", "pollenLeftOfCamera", "nectarAimLeftDeg", "aimSideCenterDeg", "aimSideReversed", "aimSameForBoth", "aimSideGrowPerDeg", "aimSideGrowMaxDeg",
             "aimArc", "arcStrafePower", "arcRangeKP", "arcMaxDrive",
             "launchHoldsPosition", "launchHoldKP", "launchHoldMaxPower", "launchHoldDoneIn",
             "launchHoldGiveUpIn", "launchHoldStickDeadband",
@@ -161,7 +161,7 @@ public class Bot {
             "launchSettleTimeoutSeconds"};
     static final String[] LiveTuningIntake = {
             "intakeRpm", "transferRpm", "launchFeedIntakeScale", "launchFeedTransferScale",
-            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rejectAtBallCount", "rejectTransferBallCount", "rollerUsePower",
+            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rejectAtBallCount", "rejectTransferBallCount", "rejectReverseHoldSeconds", "rejectFullTransferBlipSeconds", "rollerUsePower",
             "rollerKP", "rollerKI", "rollerKD", "rollerKF"};
 
     /**
@@ -590,6 +590,46 @@ public class Bot {
         return mLauncher.PollenAtLeast(rpm);
     }
 
+    /** Autos: fixed launcher speeds for a launch spot (LaunchSpots). 0 = the camera sets that one. */
+    public void SetFixedLauncherRpm(double pollenRpm, double nectarRpm) {
+        if (mLauncher != null) {
+            mLauncher.SetFixedRpm(pollenRpm, nectarRpm);
+        }
+    }
+
+    /** Back to the camera's distance for both launchers. */
+    public void ClearFixedLauncherRpm() {
+        if (mLauncher != null) {
+            mLauncher.ClearFixedRpm();
+        }
+    }
+
+    /** What the camera's distance last asked of the pollen launcher, RPM. NaN = not yet. */
+    public double CameraPollenRpm() {
+        return mLauncher == null ? Double.NaN : mLauncher.GetCameraPollenRpm();
+    }
+
+    /** What the camera's distance last asked of the nectar launcher, RPM. NaN = not yet. */
+    public double CameraNectarRpm() {
+        return mLauncher == null ? Double.NaN : mLauncher.GetCameraNectarRpm();
+    }
+
+    /** The speed the pollen launcher is asked for (from the distance, when tracking), in RPM. 0 with no launcher. */
+    public double PollenTargetRpm() {
+        if (mLauncher == null) {
+            return 0;
+        }
+        return mLauncher.GetPollenTargetRpm();
+    }
+
+    /** The speed the nectar launcher is asked for, in RPM. 0 with no launcher. */
+    public double NectarTargetRpm() {
+        if (mLauncher == null) {
+            return 0;
+        }
+        return mLauncher.GetNectarTargetRpm();
+    }
+
     /** The pollen launcher's measured speed, in RPM. 0 with no launcher. */
     public double PollenLauncherRpm() {
         if (mLauncher == null) {
@@ -731,10 +771,15 @@ public class Bot {
      * FLOWER step calls this. Does nothing with no extractor.
      */
     public void SetFlowerExtractor(boolean deployed) {
+        SetFlowerExtractor(deployed, 0);
+    }
+
+    /** The same, deployed this many degrees short of open (a FLOWER retry). */
+    public void SetFlowerExtractor(boolean deployed, double lessDeg) {
         if (mFlowerExtractor == null) {
             return;
         }
-        mFlowerExtractor.SetDeployed(deployed);
+        mFlowerExtractor.SetDeployed(deployed, lessDeg);
     }
 
     /**
@@ -822,6 +867,12 @@ public class Bot {
     /** Which side of the hive the robot stands, in degrees, left positive. 0 = not known. */
     public double GetHiveSideDegrees() {
         return mVision.GetSideDegrees();
+    }
+
+    /** Inches from the camera to the nearest tag of ours. 0 = no tag, or no distance. */
+    /** Inches to our hive's tags in view, averaged: what steady range sets the speed from. 0 = no tag. */
+    public double GetTagGroupRange() {
+        return mVision.GetGroupRange();
     }
 
     /** Inches from the camera to the nearest tag of ours. 0 = no tag, or no distance. */

@@ -8,8 +8,16 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathSegment;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.RobotLog;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.bot.Bot;
 import org.firstinspires.ftc.teamcode.bot.BotProperties;
 import org.firstinspires.ftc.teamcode.objects.AimAssist;
@@ -187,7 +195,7 @@ public abstract class PedroAuto extends LinearOpMode {
     /**
      * Put this in the list to hold still until the camera sees the GARDEN side cell up, e.g.
      * after a partner has tipped the hive back. It ends the moment it is seen. It gives up once
-     * only {@code autoTipAgainSecondsLeft} (12) seconds of the auto are left. The answer is
+     * only {@code autoTipAgainSecondsLeft} (8.5) seconds of the auto are left. The answer is
      * kept, like CHECK_TIPPED's, so put the steps that need it under IF_GARDEN_SIDE_UP.
      *
      * <pre>
@@ -198,6 +206,13 @@ public abstract class PedroAuto extends LinearOpMode {
      * </pre>
      */
     protected static final Path WAIT_FOR_GARDEN_SIDE_UP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /**
+     * Like {@link #WAIT_FOR_GARDEN_SIDE_UP}, for the FLOWER side cell, but it gives up
+     * {@code autoFlowerSideWaitSeconds} (6) after START. Seen: IF_FLOWER_SIDE_UP runs. Not
+     * seen in time: IF_NOT_TIPPED runs.
+     */
+    protected static final Path WAIT_FOR_FLOWER_SIDE_UP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
     /** Swing the flower extractor back IN and carry on at once. Takes no time. FLOWER does this itself at its end. */
     protected static final Path FLOWER_IN = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
@@ -294,8 +309,54 @@ public abstract class PedroAuto extends LinearOpMode {
     /** Ends the IF steps. The steps after it always run. */
     protected static final Path END_IF = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
+    /**
+     * Put this in the list after a drive to a launch spot: hold still {@code autoLogRpmWaitSeconds}
+     * (2), so the robot has really stopped, then write down the launcher speeds the camera's
+     * distance asks for. They go on the Driver Station (they stay there to the end) and in the
+     * robot log, tagged "RPM_LOG". Nothing is launched. For setting fixed speeds per spot.
+     */
+    protected static final Path LOG_RPM = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+    /** Where LOG_RPM rows go: /sdcard/FIRST/logs/RpmLog.csv. */
+    static final String RPM_LOG_FILE = "RpmLog.csv";
+    /** The columns of RpmLog.csv. */
+    static final String RPM_LOG_HEADER = "time,auto,spot,x,y,heading_deg,pollen_rpm,nectar_rpm,range_in,group_range_in,tag";
+    /** Where the last LOG_RPM row went, or what went wrong, for the Driver Station. */
+    private String mRpmFileStatus = "";
+
+    /**
+     * Add one row to RpmLog.csv in this folder, with the header first if the file is new.
+     * Every run adds to the same file, and it is closed after each row, so STOP loses nothing.
+     *
+     * @return where it went, or what went wrong, for the Driver Station.
+     */
+    static String AppendRpmRow(File folder, String row) {
+        File file = new File(folder, RPM_LOG_FILE);
+        try {
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                return "could not make " + folder;
+            }
+            boolean isNew = !file.exists() || file.length() == 0;
+            try (FileWriter out = new FileWriter(file, true)) {
+                if (isNew) {
+                    out.write(RPM_LOG_HEADER + "\n");
+                }
+                out.write(row + "\n");
+            }
+            return "written to " + file;
+        } catch (IOException e) {
+            return "could not write " + file + ": " + e.getMessage();
+        }
+    }
+
+    /** Where the launch speed comes from now: "camera", or a LaunchSpots spot. */
+    private String mLaunchRpmSource = "camera";
+    /** What each LOG_RPM wrote down, in order, for the Driver Station. */
+    private final List<String> mRpmLog = new ArrayList<>();
+
     /** The last CHECK_TIPPED's answer: which cell of our hive has tipped up, if any. */
     private HiveUp mHiveUp = HiveUp.NOTHING;
+    /** What the last WAIT_FOR_..._SIDE_UP saw when it ended, for the Driver Station and the log. */
+    private String mTipWaitResult = "";
     /** true once a CHECK_TIPPED has run, for the Driver Station. */
     private boolean mTipChecked = false;
 
@@ -336,6 +397,12 @@ public abstract class PedroAuto extends LinearOpMode {
     // The FLOWER step's state while it runs.
     private List<FlowerAction> mFlowerActions = new ArrayList<>();
     private Pose mFlowerStart = new Pose(0, 0, 0);
+    /** Where the robot is meant to be when the first FLOWER move starts. */
+    private Pose mFlowerFrom = new Pose(0, 0, 0);
+    /** Balls on the switches when the FLOWER step began, to tell if it picked any up. */
+    private int mFlowerStartBalls = 0;
+    /** true once this FLOWER step has used its one retry. */
+    private boolean mFlowerRetried = false;
     /** Which action is running. -1 before the first; past the end when done. */
     private int mFlowerIndex = 0;
     private final ElapsedTime mFlowerTimer = new ElapsedTime();
@@ -485,6 +552,8 @@ public abstract class PedroAuto extends LinearOpMode {
         boolean spinningUp = IsPlainLaunch(paths.get(pathNumber));
         // How many launches have opened the gates so far. The first one waits longer.
         int launchesDone = 0;
+        // true for one loop when a plain launch starts: if a tag is in view, aim at it first.
+        boolean aimNow = CorrectsAim(paths.get(pathNumber), botProperties);
         // true while a launch, already fast enough, waits for the speed to settle
         // (autoLaunchSettles, docs/decisions/0056).
         boolean settling = false;
@@ -495,11 +564,12 @@ public abstract class PedroAuto extends LinearOpMode {
             follower.update();
 
             Path step = paths.get(pathNumber);
-            if (waitingForTag && bot.SeesTag()) {
+            if ((waitingForTag || aimNow) && bot.SeesTag()) {
                 // A tag! Aim at the middle of its group (a hive's tags), not just this one tag.
                 // Bearing is left-positive, like heading, so add it to face that middle.
                 // Hold at the same spot with that heading: the robot turns in place.
                 waitingForTag = false;
+                spinningUp = false;
                 aiming = true;
                 Pose here = follower.pose();
                 // Aim a little off the hive's middle: the side offset for where the robot
@@ -509,6 +579,8 @@ public abstract class PedroAuto extends LinearOpMode {
                 follower.hold(new Pose(here.x(), here.y(), aimHeading));
                 stepTimer.reset();
             }
+            // One look only: no tag now means launch the way we are, with no waiting.
+            aimNow = false;
             if (waitingForTag && autoTimer.seconds() >= botProperties.autoLaunchAnywayAtSeconds) {
                 // No tag, and the auto is nearly over. Launch anyway, facing the way we are.
                 waitingForTag = false;
@@ -587,20 +659,54 @@ public abstract class PedroAuto extends LinearOpMode {
             } else if (step == INTAKE_ON || step == INTAKE_OFF || step == FLOWER_OUT || step == FLOWER_IN) {
                 // Done the moment it starts: StartStep already switched the intake or the arm.
                 pathFinished = true;
+            } else if (step == LOG_RPM) {
+                // Hold still until the robot has really stopped, then write the speeds down.
+                pathFinished = stepTimer.seconds() >= botProperties.autoLogRpmWaitSeconds;
+                if (pathFinished) {
+                    Pose at = follower.pose();
+                    // The camera's speeds, even where LaunchSpots already holds a fixed one.
+                    String line = String.format("at (%.1f, %.1f) facing %.0f: pollen %.0f, nectar %.0f RPM, range %.1f in (group %.1f), tag %d",
+                            at.x(), at.y(), Math.toDegrees(at.heading()), bot.CameraPollenRpm(),
+                            bot.CameraNectarRpm(), bot.GetTagRange(), bot.GetTagGroupRange(), bot.GetTagId());
+                    mRpmLog.add(line);
+                    RobotLog.ii("RPM_LOG", "spot %d %s", mRpmLog.size(), line);
+                    LaunchSpots.Spot named = LaunchSpots.Nearest(at.x(), at.y(), botProperties.autoFixedRpmRadiusIn);
+                    String row = String.format(Locale.US, "%s,%s,%s,%.2f,%.2f,%.1f,%.0f,%.0f,%.1f,%.1f,%d",
+                            new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()),
+                            getClass().getSimpleName(), named == null ? "" : named.name, at.x(), at.y(),
+                            Math.toDegrees(at.heading()), bot.CameraPollenRpm(), bot.CameraNectarRpm(),
+                            bot.GetTagRange(), bot.GetTagGroupRange(), bot.GetTagId());
+                    mRpmFileStatus = AppendRpmRow(new File(
+                            AppUtil.FIRST_FOLDER, "logs"), row);
+                }
             } else if (step == FLOWER_DWELL) {
                 // Hold still where the last path ended, then go on.
                 pathFinished = stepTimer.seconds() >= botProperties.autoFlowerDwellStepSeconds;
             } else if (step == WAIT_UNTIL_SECONDS_LEFT) {
                 // Hold still until the auto is down to its last autoWaitUntilSecondsLeft seconds.
                 pathFinished = WaitOver(autoTimer.seconds(), botProperties);
-            } else if (step == WAIT_FOR_GARDEN_SIDE_UP) {
-                // Watch the hive until the garden side is up, or we run short of time.
+            } else if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
+                // Watch the hive until the side we want is up, or the time limit.
+                HiveUp wanted = HiveUp.GARDEN_SIDE;
+                boolean timeUp = TipWaitOver(autoTimer.seconds(), botProperties);
+                if (step == WAIT_FOR_FLOWER_SIDE_UP) {
+                    wanted = HiveUp.FLOWER_SIDE;
+                    timeUp = autoTimer.seconds() >= botProperties.autoFlowerSideWaitSeconds;
+                }
+                // Always look this long, even if we got here after the time limit.
+                timeUp = timeUp && stepTimer.seconds() >= botProperties.autoTipLookSeconds;
                 HiveUp seen = bot.SeesHiveUp();
-                if (seen == HiveUp.GARDEN_SIDE) {
+                if (seen == wanted || timeUp) {
+                    mTipWaitResult = String.format("%s after %.1f s: tag %d, angle %.0f, read as %s",
+                            seen == wanted ? "SEEN" : "GAVE UP", autoTimer.seconds(),
+                            bot.GetTagId(), bot.TipAngleDegrees(), HiveUpText(seen));
+                    RobotLog.ii("PedroAuto", "%s %s", StepText(step, null), mTipWaitResult);
+                }
+                if (seen == wanted) {
                     mHiveUp = seen;
                     mTipChecked = true;
                     pathFinished = true;
-                } else if (TipWaitOver(autoTimer.seconds(), botProperties)) {
+                } else if (timeUp) {
                     mHiveUp = HiveUp.NOTHING;
                     mTipChecked = true;
                     pathFinished = true;
@@ -652,6 +758,7 @@ public abstract class PedroAuto extends LinearOpMode {
                 pathNumber = nextStep;
                 waitingForTag = paths.get(pathNumber) == LAUNCH_WHEN_TAG_SEEN;
                 spinningUp = IsPlainLaunch(paths.get(pathNumber));
+                aimNow = CorrectsAim(paths.get(pathNumber), botProperties);
                 StartStep(bot, follower, paths.get(pathNumber), stepTimer);
             }
 
@@ -679,7 +786,8 @@ public abstract class PedroAuto extends LinearOpMode {
                     if (mFlowerIndex >= 0 && mFlowerIndex < mFlowerActions.size()) {
                         doing = mFlowerActions.get(mFlowerIndex).name;
                     }
-                    telemetry.addData("Flower", "%d of %d: %s", mFlowerIndex + 1, mFlowerActions.size(), doing);
+                    telemetry.addData("Flower", "%d of %d: %s%s", mFlowerIndex + 1, mFlowerActions.size(), doing,
+                            mFlowerRetried ? " (retry)" : "");
                 } else if (!launching && !IsMarker(step)) {
                     telemetry.addData("Give up on this step after (s)", "%.1f (now %.1f)",
                             giveUpSeconds[pathNumber], stepTimer.seconds());
@@ -718,7 +826,10 @@ public abstract class PedroAuto extends LinearOpMode {
                     telemetry.addData("Hive bearing off center (deg)", "%.1f (aim done within %.1f)",
                             bot.GetTagGroupBearing(), botProperties.aimDoneDegrees);
                 }
-                if (step == WAIT_FOR_GARDEN_SIDE_UP) {
+                if (step == WAIT_FOR_FLOWER_SIDE_UP) {
+                    telemetry.addData("Hive tipped", "waiting for flower side up, auto %.1f of at most %.1f s",
+                            autoTimer.seconds(), botProperties.autoFlowerSideWaitSeconds);
+                } else if (step == WAIT_FOR_GARDEN_SIDE_UP) {
                     telemetry.addData("Hive tipped", "waiting for garden side up, auto %.1f of at most %.1f s",
                             autoTimer.seconds(),
                             botProperties.autoLengthSeconds - botProperties.autoTipAgainSecondsLeft);
@@ -730,7 +841,21 @@ public abstract class PedroAuto extends LinearOpMode {
                 } else {
                     telemetry.addData("Hive tipped", "not checked yet");
                 }
+                if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
+                    telemetry.addData("Tip look now", "tag %d, angle %.0f, read as %s",
+                            bot.GetTagId(), bot.TipAngleDegrees(), HiveUpText(bot.SeesHiveUp()));
+                }
+                if (!mTipWaitResult.isEmpty()) {
+                    telemetry.addData("Last tip wait", mTipWaitResult);
+                }
+                if (!mRpmFileStatus.isEmpty()) {
+                    telemetry.addData("RPM file", mRpmFileStatus);
+                }
+                for (int i = 0; i < mRpmLog.size(); i++) {
+                    telemetry.addData("RPM spot " + (i + 1), mRpmLog.get(i));
+                }
                 telemetry.addData("Launchers at speed", bot.LaunchersAtSpeed());
+                telemetry.addData("Launch speed", mLaunchRpmSource);
                 telemetry.addData("Flower arm", mArmOut ? "out" : "in");
             }
             if (bot.TelemetryOn(TelemetryGroup.POSE)) {
@@ -792,6 +917,15 @@ public abstract class PedroAuto extends LinearOpMode {
         double aimAt = LaunchChoice.POLLEN.AimAtDeg(sideDeg, rangeIn, properties);
         double turnDeg = AimAssist.AimError(hiveBearingDeg, aimAt);
         return headingNow + Math.toRadians(turnDeg);
+    }
+
+    /**
+     * Does this step turn to a tag before it launches, if one is in view as it starts? The
+     * plain launches, with autoLaunchesCorrectAim on. LAUNCH_WHEN_TAG_SEEN always aims, and
+     * waits for its tag.
+     */
+    static boolean CorrectsAim(Path step, BotProperties properties) {
+        return properties.autoLaunchesCorrectAim && IsPlainLaunch(step);
     }
 
     /**
@@ -890,11 +1024,35 @@ public abstract class PedroAuto extends LinearOpMode {
         return autoSeconds >= p.autoLengthSeconds - p.autoTipAgainSecondsLeft;
     }
 
+    /** The LaunchSpots spot with fixed speeds at this pose, or null (the camera sets them). */
+    static LaunchSpots.Spot FixedRpmSpot(Pose at, BotProperties p) {
+        if (!p.autoFixedRpm) {
+            return null;
+        }
+        return LaunchSpots.Near(at.x(), at.y(), p.autoFixedRpmRadiusIn);
+    }
+
+    /** Hold a spot's fixed speeds, or (null) go back to the camera. Logged on each change. */
+    private void UseLaunchSpot(Bot bot, LaunchSpots.Spot spot, String why) {
+        String text = spot == null ? "camera"
+                : String.format("FIXED %s: pollen %.0f, nectar %.0f", spot.name, spot.pollenRpm, spot.nectarRpm);
+        if (spot == null) {
+            bot.ClearFixedLauncherRpm();
+        } else {
+            bot.SetFixedLauncherRpm(spot.pollenRpm, spot.nectarRpm);
+        }
+        if (!text.equals(mLaunchRpmSource)) {
+            RobotLog.ii("PedroAuto", "launch speed (%s): %s", why, text);
+        }
+        mLaunchRpmSource = text;
+    }
+
     /** true for any marker step: one the robot never drives (LAUNCH, FLOWER, IF_TIPPED, ...). */
     static boolean IsMarker(Path step) {
         return IsLaunch(step) || step == FLOWER || step == FLOWER_OUT || step == FLOWER_IN
-                || step == FLOWER_DWELL || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
-                || step == WAIT_FOR_GARDEN_SIDE_UP || IsBranchMarker(step);
+                || step == FLOWER_DWELL || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
+                || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
+                || IsBranchMarker(step);
     }
 
     /**
@@ -919,6 +1077,8 @@ public abstract class PedroAuto extends LinearOpMode {
             return "FLOWER_IN";
         } else if (step == FLOWER_DWELL) {
             return "FLOWER_DWELL";
+        } else if (step == LOG_RPM) {
+            return "LOG_RPM";
         } else if (step == WAIT_UNTIL_SECONDS_LEFT) {
             return "WAIT_UNTIL_SECONDS_LEFT";
         } else if (step == INTAKE_ON) {
@@ -927,6 +1087,8 @@ public abstract class PedroAuto extends LinearOpMode {
             return "INTAKE_OFF";
         } else if (step == WAIT_FOR_GARDEN_SIDE_UP) {
             return "WAIT_FOR_GARDEN_SIDE_UP";
+        } else if (step == WAIT_FOR_FLOWER_SIDE_UP) {
+            return "WAIT_FOR_FLOWER_SIDE_UP";
         } else if (step == CHECK_TIPPED) {
             return "CHECK_TIPPED";
         } else if (IsBranchMarker(step)) {
@@ -1032,6 +1194,13 @@ public abstract class PedroAuto extends LinearOpMode {
     /** Start one step from the list: drive a path, stop and launch, or stop and wait for a tag. */
     private void StartStep(Bot bot, Follower follower, Path step, ElapsedTime stepTimer) {
         stepTimer.reset();
+        // Fixed launcher speeds (LaunchSpots): a drive picks them by where it ends, so the
+        // wheels spin up on the way; a launch by where the robot is.
+        if (IsLaunch(step)) {
+            UseLaunchSpot(bot, FixedRpmSpot(follower.pose(), botProperties), "launch");
+        } else if (!IsMarker(step)) {
+            UseLaunchSpot(bot, FixedRpmSpot(step.endPose(), botProperties), "drive");
+        }
         if (step == LAUNCH) {
             // Nothing new to follow, so the follower keeps holding the robot where it is.
             // Blink the light yellow. The gates open once the launchers are at speed.
@@ -1046,8 +1215,11 @@ public abstract class PedroAuto extends LinearOpMode {
             // Work the flower from here. NextFlowerAction turns the intake on for the back-up
             // and the arm swinging out.
             mFlowerStart = follower.pose();
+            mFlowerFrom = mFlowerStart;
             mFlowerActions = FlowerActions(mFlowerStart, botProperties, mArmOut);
             mFlowerIndex = -1;
+            mFlowerStartBalls = bot.BallsSeen();
+            mFlowerRetried = false;
             NextFlowerAction(bot, follower);
         } else if (step == FLOWER_OUT || step == FLOWER_IN) {
             // Swing the arm and carry on: the servo moves while the robot drives.
@@ -1065,8 +1237,9 @@ public abstract class PedroAuto extends LinearOpMode {
             mRollerOn = false;
             bot.RunIntake(mIntakeRunning);
             bot.SetIntakeRoller(false);
-        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || step == WAIT_UNTIL_SECONDS_LEFT
-                || step == WAIT_FOR_GARDEN_SIDE_UP || IsBranchMarker(step)) {
+        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT
+                || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
+                || IsBranchMarker(step)) {
             // Nothing new to follow: the follower keeps holding the robot where it is.
             // CHECK_TIPPED looks at the hive in the loop.
         } else {
@@ -1165,6 +1338,15 @@ public abstract class PedroAuto extends LinearOpMode {
         return true;
     }
 
+    /**
+     * Should a FLOWER step try once more? Yes when retries are on, it hasn't retried yet,
+     * there are ball switches to tell, and no ball has been added since it began.
+     */
+    static boolean FlowerNeedsRetry(boolean retried, boolean sensorsFound, int startBalls,
+                                    int ballsNow, BotProperties p) {
+        return p.autoFlowerRetry && !retried && sensorsFound && ballsNow <= startBalls;
+    }
+
     /** Start the next FLOWER action. */
     private void NextFlowerAction(Bot bot, Follower follower) {
         mFlowerIndex = mFlowerIndex + 1;
@@ -1183,7 +1365,7 @@ public abstract class PedroAuto extends LinearOpMode {
         FlowerAction action = mFlowerActions.get(mFlowerIndex);
         if (action.kind == FlowerAction.MOVE) {
             // From where the last action meant the robot to be, not where it happens to be.
-            Pose from = mFlowerStart;
+            Pose from = mFlowerFrom;
             if (mFlowerIndex > 0) {
                 from = mFlowerActions.get(mFlowerIndex - 1).spot;
             }
@@ -1201,7 +1383,7 @@ public abstract class PedroAuto extends LinearOpMode {
         // move ended: it may still be braking short of it.
         follower.hold(action.spot);
         if (action.kind == FlowerAction.ARM_OUT) {
-            bot.SetFlowerExtractor(true);
+            bot.SetFlowerExtractor(true, mFlowerRetried ? botProperties.autoFlowerRetryArmLessDeg : 0);
             mArmOut = true;
         } else if (action.kind == FlowerAction.ARM_IN) {
             bot.SetFlowerExtractor(false);
@@ -1228,6 +1410,23 @@ public abstract class PedroAuto extends LinearOpMode {
         }
         if (actionDone) {
             NextFlowerAction(bot, follower);
+        }
+        if (mFlowerIndex >= mFlowerActions.size()
+                && FlowerNeedsRetry(mFlowerRetried, bot.BallSensorsFound(), mFlowerStartBalls,
+                        bot.BallsSeen(), botProperties)) {
+            // Nothing picked up: once more, autoFlowerRetryBackIn further back, the arm a
+            // little less far out. The first move is that short back-up.
+            mFlowerRetried = true;
+            Pose last = mFlowerActions.get(mFlowerActions.size() - 1).spot;
+            double heading = mFlowerStart.heading();
+            double back = botProperties.autoFlowerRetryBackIn;
+            mFlowerStart = new Pose(mFlowerStart.x() - Math.cos(heading) * back,
+                    mFlowerStart.y() - Math.sin(heading) * back, heading);
+            mFlowerFrom = last;
+            mFlowerActions = FlowerActions(mFlowerStart, botProperties, false);
+            mFlowerIndex = -1;
+            NextFlowerAction(bot, follower);
+            return false;
         }
         if (mFlowerIndex >= mFlowerActions.size()) {
             // Done. The intake goes back to what it did before the flower: the start

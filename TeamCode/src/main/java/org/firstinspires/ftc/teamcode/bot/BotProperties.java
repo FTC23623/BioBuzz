@@ -138,7 +138,7 @@ public class BotProperties {
     /** Mecanum wheels strafe a bit slower than they drive, so strafe gets a small boost. */
     public double driveStrafeGain = 1.1;
     /** Most a drive motor's power may change in one loop. 0.2 means 0 to full in 5 loops. */
-    public double driveMotorSlewRate = 0.2;
+    public double driveMotorSlewRate = 0.15;
     /** Loops a button must be held before it counts. Filters out electrical noise. */
     public int debounce = 3;
     /**
@@ -597,11 +597,22 @@ public class BotProperties {
     /** This many balls (or more) on the pollen and nectar switches together makes the robot full. */
     public int rejectAtBallCount = 4;
     /**
-     * While full, this many balls (or more) also run the TRANSFER backward, so the extra ball can
-     * go back down. Below it the transfer keeps pushing forward. Any mix of switches counts:
-     * pollen and nectar, any numbers, are added together.
+     * This many balls (or more) also blip the TRANSFER backward (rejectFullTransferBlipSeconds),
+     * so the extra ball can go back down. At 4 only the intake roller reverses. Any mix of
+     * switches counts: pollen and nectar are added together.
      */
     public int rejectTransferBallCount = 5;
+    /**
+     * A reject keeps reversing this long after the ball count drops, in seconds, so the extra
+     * ball really leaves. 0 = stop as soon as the count drops. 0.5 since 2026-12-05: we were
+     * still holding too many, with pollen sneaking into the nectar side of the transfer.
+     */
+    public double rejectReverseHoldSeconds = 0.5;
+    /**
+     * On reaching rejectTransferBallCount (5), the TRANSFER runs backward this long, in
+     * seconds, once. At 4 it doesn't (coach, 2026-12-07). 0 = off.
+     */
+    public double rejectFullTransferBlipSeconds = 0.25;
     /**
      * true: reject an extra ball by itself. false: never auto-reject; the operator watches
      * for an extra ball and spits it out with square. Also on the dashboard's Intake group.
@@ -684,7 +695,7 @@ public class BotProperties {
     /** Flower extractor position when closed (stored): gamepad 2 triangle not held. */
     public double flowerExtractorClosed = 0;
     /** Flower extractor position when open (deployed): gamepad 2 triangle held. 0.567 plus 5 degrees. */
-    public double flowerExtractorOpen = 0.54;
+    public double flowerExtractorOpen = 0.535;
     /**
      * Tuning only: the bumpers may push the flower extractor this many degrees past open,
      * to try a further deployed spot. Cross / A still deploys to flowerExtractorOpen. 10
@@ -764,10 +775,16 @@ public class BotProperties {
     public double autoHomeNudgeIn = 3;
     /**
      * A WAIT_FOR_GARDEN_SIDE_UP step (Auto H) waits for the partner to tip the hive back until
-     * only this many seconds of the auto are left. Then it gives up. 12 is a guess for a
-     * launch, the garden sweep, a second launch and the drive home: CHECK on the field.
+     * only this many seconds of the auto are left. Then it gives up. 8.5 (was 12, 8, then 9.5): wait longer for
+     * the partner (coach, 2026-12-05). CHECK on the field that what follows still fits.
      */
-    public double autoTipAgainSecondsLeft = 12;
+    public double autoTipAgainSecondsLeft = 8.5;
+    /**
+     * A WAIT_FOR_FLOWER_SIDE_UP step (Auto F) gives up this many seconds after START, and F
+     * goes through the hive to launch from the garden side instead. That trip is long: a
+     * guess of about 20 s, so keep this small and CHECK it with a stopwatch.
+     */
+    public double autoFlowerSideWaitSeconds = 6;
     /** In an auto, how long the gates stay open at a LAUNCH step, in seconds. */
     public double autoLaunchSeconds = 2;
     /**
@@ -886,10 +903,29 @@ public class BotProperties {
      */
     public double autoFlowerDwellStepSeconds = 0.5;
     /**
+     * Autos: launch spots in opMode/LaunchSpots get their fixed speeds there instead of the
+     * camera's, which reads the distance while the robot is still rolling in (2026-12-08).
+     */
+    public boolean autoFixedRpm = true;
+    /** How near a LaunchSpots spot the robot must be, in inches, for its speeds. */
+    public double autoFixedRpmRadiusIn = 3;
+    /** How long a LOG_RPM step holds still before it writes the speeds down, in seconds. */
+    public double autoLogRpmWaitSeconds = 2;
+    /**
      * How many forward-and-back pairs of strokes. 1 = forward, hold, back (coach, 2026-11-03:
      * the second pass was dropped). 2 = do it twice.
      */
     public int autoFlowerPasses = 1;
+    /**
+     * true: a FLOWER step that ends with no more balls on the switches than it started with
+     * tries once more: autoFlowerRetryBackIn further back, the arm autoFlowerRetryArmLessDeg
+     * less far out (coach, 2026-12-07). Needs the ball switches.
+     */
+    public boolean autoFlowerRetry = true;
+    /** A FLOWER retry starts this many inches further back than the first try. */
+    public double autoFlowerRetryBackIn = 1;
+    /** A FLOWER retry swings the arm out this many degrees less than flowerExtractorOpen. */
+    public double autoFlowerRetryArmLessDeg = 2;
     /**
      * How long the extractor arm takes to swing out or in, in seconds. The robot holds still
      * meanwhile, and the first forward stroke only starts once the arm is out.
@@ -899,7 +935,13 @@ public class BotProperties {
      * In an auto, the most time the robot spends turning to face a tag before it launches
      * anyway, in seconds. A guess: CHECK on the robot.
      */
-    public double autoAimSeconds = 1.5;
+    public double autoAimSeconds = 0.5;
+    /**
+     * Autos: true = LAUNCH, LAUNCH_NECTAR and LAUNCH_UNTIL_EMPTY also turn to the hive when
+     * the camera sees one of our tags as the launch starts (at most autoAimSeconds). No tag
+     * in view: they launch at once, facing the way the path ended. On since 2026-12-05.
+     */
+    public boolean autoLaunchesCorrectAim = true;
 
     // Speed control gains. Tune on the robot: kF first, then kP, then kI (see 0009).
     /** Feed forward: power per RPM of target. Does most of the work. 0.000242 x 2475 = 0.60. */
@@ -992,7 +1034,16 @@ public class BotProperties {
      * aimSideCenterDeg), none. 1.0 is a starting point (was 2.0, when it also had to carry
      * the launcher offset): TUNE from each side at one distance.
      */
-    public double aimHiveBearingDeg = 1.5;
+    public double aimHiveBearingDeg = 2.5;
+    /**
+     * Extra side offset that GROWS the farther to the side the robot stands, in degrees of aim
+     * per degree around the hive, counted past aimSideCenterDeg. Left of the hive it turns
+     * further right, right of the hive further left. 0.075 = 1.5 more degrees for every 20 degrees
+     * around. 0 = off. A guess (coach, 2026-12-05): TUNE from far out on each side.
+     */
+    public double aimSideGrowPerDeg = 0.075;
+    /** The most the growing part may add, in degrees, so a bad side reading can't swing the aim. */
+    public double aimSideGrowMaxDeg = 3.0;
     /**
      * How far each launcher's center is to the side of the camera's center, in inches (both
      * measured at about 2). The launcher offset is atan(this / range). 0 turns it off.
@@ -1041,6 +1092,13 @@ public class BotProperties {
      * turns the robot further right (the hive sits further left in the camera).
      */
     public double bothAimOffsetDeg = 0;
+    /**
+     * true (today): pollen, nectar and both all aim the same way, between the two launchers
+     * (what BOTH did already), so bothAimOffsetDeg nudges every aim. The team mostly launches
+     * both together (coach, 2026-12-05). false: each launcher aims its own way. Speeds (RPM)
+     * stay separate either way.
+     */
+    public boolean aimSameForBoth = true;
     /**
      * Within this many degrees of straight in front of the hive the robot counts as neither
      * left nor right, and aims at the hive's middle with no offset. Stops the aim jumping from

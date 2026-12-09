@@ -59,8 +59,8 @@ public class AutoStrategyF extends FieldAuto {
         PoseFactory poseFactory = PoseFactory.degrees();
 
         // Field spots from the visualizer: x, y in inches, heading in degrees.
-        Pose offTheWall = poseFactory.of(55, 129, 85);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
+        Pose offTheWall = poseFactory.of(55, 129, 95);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 126, 90);
         // Home left: the loading zone, the intake facing the drivers (180). The same pose as Auto G's.
         Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
 
@@ -70,8 +70,26 @@ public class AutoStrategyF extends FieldAuto {
         Path secondLaunchPath = line(homeFlowerPickup, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, offTheWall)));
         Path secondLaunchToHome = line(offTheWall, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeLeft)));
 
+        // ---- Flower side never came up: through the hive to the garden side and back --------
+        // The same spots as Auto G's. The robot faces 270 the whole way through the hive.
+        Pose launchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
+        Pose hiveGardenEnd = poseFactory.of(58.8007, 42.318, 270);
+        Pose hiveFlowerEnd = poseFactory.of(58.5284, 99.9062, 270);
+        Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
+
+        Path toHivePath = line(offTheWall, hiveFlowerEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, hiveFlowerEnd)));
+        Path hiveToGardenPath = line(hiveFlowerEnd, hiveGardenEnd).constant(hiveGardenEnd);
+        Path toLaunchSpot2Path = line(hiveGardenEnd, launchSpot2).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveGardenEnd, launchSpot2)));
+        Path backToHivePath = line(launchSpot2, hiveGardenEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot2, hiveGardenEnd)));
+        Path hiveToFlowerSidePath = line(hiveGardenEnd, hiveFlowerEnd).constant(hiveFlowerEnd);
+        Path hiveToFlowerPath = line(hiveFlowerEnd, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveFlowerEnd, homeFlowerPickup)));
+        Path toLaunchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, launchSpot3)));
+        Path launchSpot3ToHomePath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
+
         List<Path> paths = new ArrayList<>();
         paths.add(offTheWallPath);
+        paths.add(WAIT_FOR_FLOWER_SIDE_UP);
+        paths.add(IF_FLOWER_SIDE_UP);
         paths.add(LAUNCH_WHEN_TAG_SEEN);
         paths.add(INTAKE_ON);
         paths.add(homeFlowerPickupPath);
@@ -79,7 +97,24 @@ public class AutoStrategyF extends FieldAuto {
         paths.add(secondLaunchPath);
         paths.add(INTAKE_OFF);
         paths.add(LAUNCH_UNTIL_EMPTY);
+        paths.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         paths.add(secondLaunchToHome);
+        paths.add(IF_NOT_TIPPED);
+        paths.add(toHivePath);
+        paths.add(hiveToGardenPath);
+        paths.add(toLaunchSpot2Path);
+        paths.add(LAUNCH_UNTIL_EMPTY);
+        paths.add(backToHivePath);
+        paths.add(hiveToFlowerSidePath);
+        paths.add(INTAKE_ON);
+        paths.add(hiveToFlowerPath);
+        paths.add(FLOWER);
+        paths.add(toLaunchSpot3Path);
+        paths.add(INTAKE_OFF);
+        paths.add(LAUNCH_UNTIL_EMPTY);
+        paths.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
+        paths.add(launchSpot3ToHomePath);
+        paths.add(END_IF);
         return paths;
     }
 }

@@ -401,8 +401,9 @@ class IntakeTest {
     }
 
     @Test
-    @DisplayName("4 balls on the switches: the intake runs backward, the transfer forward; 5 or more: the transfer backs out too")
+    @DisplayName("4 balls: only the intake runs backward, the transfer forward; 5 or more: the transfer blips back too")
     void fullReversesTheIntake() {
+        properties.rejectFullTransferBlipSeconds = 60;   // still inside the blip
         Intake four = withBalls(4);
         pressCross(four);
         assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
@@ -414,6 +415,35 @@ class IntakeTest {
             assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
             assertEquals(-TicksPerSecond(properties.transferReverseRpm), transfer.velocity, EPS);
         }
+    }
+
+    @Test
+    @DisplayName("5 balls: once the blip is over the transfer pushes forward again")
+    void blipEnds() {
+        properties.rejectFullTransferBlipSeconds = 0;
+        pressCross(withBalls(5));
+        assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("the intake reverse carries on after the count drops, even with cross let go")
+    void reverseCarriesOn() {
+        properties.rejectReverseHoldSeconds = 60;
+        BallSensors balls = mock(BallSensors.class);
+        when(balls.AnyFound()).thenReturn(true);
+        when(balls.BallsSeen()).thenReturn(4);
+        HardwareMap hardwareMap = mock(HardwareMap.class);
+        when(hardwareMap.tryGet(DcMotorEx.class, properties.cfgIntake)).thenReturn(intake.motor);
+        when(hardwareMap.tryGet(DcMotorEx.class, properties.cfgTransfer)).thenReturn(transfer.motor);
+        HydraOpMode op = new HydraOpMode(mock(Telemetry.class), hardwareMap, mock(Gamepad.class), gamepad);
+        Intake r = new Intake(op, properties, gamepad, gates, null, balls);
+        pressCross(r);
+        when(balls.BallsSeen()).thenReturn(3);
+        gamepad.cross = false;
+        r.HandleUserInput();
+        r.Process();
+        assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
     }
 
     @Test

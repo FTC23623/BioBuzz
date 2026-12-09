@@ -35,7 +35,8 @@ class VisualizerExportTest {
     private static final double wallMarginIn = 5;
 
     private static final PedroAuto[] AUTOS = {new AutoStrategyA(), new AutoStrategyB(), new AutoStrategyC(),
-            new AutoStrategyGardenD(), new AutoStrategyGardenE(), new AutoStrategyF(), new AutoStrategyG(), new AutoStrategyH(), new AutoStrategyI()};
+            new AutoStrategyGardenD(), new AutoStrategyGardenE(), new AutoStrategyF(), new AutoStrategyG(), new AutoStrategyH(), new AutoStrategyGold(),
+            new AutoRpmSurvey()};
 
     /** One auto's route as field spots: the start, then where each path ends. */
     static List<Pose> Route(PedroAuto auto, Pose start) {
@@ -121,6 +122,10 @@ class VisualizerExportTest {
         int pathNumber = 0;
         for (Path path : auto.BuildPaths()) {
             String step = StepName(path);
+            if (step == null && PedroAuto.IsMarker(path)) {
+                // Every other stop (LAUNCH_UNTIL_EMPTY, the waits, ...) is a wait too, never a drive.
+                step = PedroAuto.StepText(path, null);
+            }
             if (step != null) {
                 file.AddWait(step, StepSeconds(step, auto));
                 continue;
