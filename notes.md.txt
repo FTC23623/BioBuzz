@@ -1,0 +1,6 @@
+time,auto,spot,x,y,heading_deg,pollen_rpm,nectar_rpm,range_in,tag
+2026-12-08 19:46:09,AutoRpmSurvey,Garden launch 1,40.48,12.26,249.8,2990,3165,144.5,42
+2026-12-08 19:46:12,AutoRpmSurvey,Garden launch 2,36.15,18.12,245.0,2990,3165,135.3,42
+2026-12-08 19:46:17,AutoRpmSurvey,Launch 3,30.87,120.73,120.1,2990,3165,134.3,41
+2026-12-08 19:46:20,AutoRpmSurvey,Flower launch 2,43.46,127.11,100.0,2990,3165,140.3,41
+2026-12-08 19:46:23,AutoRpmSurvey,Flower launch 1,55.11,128.93,95.0,2990,3165,144.2,41
