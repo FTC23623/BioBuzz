@@ -214,4 +214,42 @@ class TippedBranchTest {
         assertTrue(PedroAuto.IsMarker(PedroAuto.CHECK_TIPPED));
         assertFalse(PedroAuto.IsMarker(drive(0)));
     }
+
+    /** Blue, with the robot's own settings: garden side tags 42-45, flower side 38-41. */
+    private static boolean gardenUp(org.firstinspires.ftc.teamcode.types.TagLook... tags) {
+        org.firstinspires.ftc.teamcode.bot.BotProperties p = new org.firstinspires.ftc.teamcode.bot.BotProperties();
+        return org.firstinspires.ftc.teamcode.types.HiveUp.AnyTagSays(
+                org.firstinspires.ftc.teamcode.types.HiveUp.GARDEN_SIDE, java.util.Arrays.asList(tags),
+                p.autoTipFromRoll, p.autoTagUpMinDeg, p.autoTagUpMaxDeg, p.autoTagDownMinDeg,
+                p.autoTagDownMaxDeg, p.autoDownMeansOtherSideUp, p.gardenSideTags, p.flowerSideTags);
+    }
+
+    private static org.firstinspires.ftc.teamcode.types.TagLook tag(int id, double rollDeg) {
+        return new org.firstinspires.ftc.teamcode.types.TagLook(id, 0, rollDeg, 0, 140, 0, 1);
+    }
+
+    @Test
+    @DisplayName("Auto H's wait: garden side up from any tag, never from the flower side being up")
+    void gardenSideWait() {
+        assertTrue(gardenUp(tag(42, -34)));               // garden tag, its cell up
+        assertTrue(gardenUp(tag(41, 25)));                // flower tag, its cell down
+        assertFalse(gardenUp(tag(42, 25)));               // garden cell down: flower side is up
+        assertFalse(gardenUp(tag(41, -34)));              // flower cell up
+        assertFalse(gardenUp(tag(42, 0)));                // in neither window: not yet
+        assertTrue(gardenUp(tag(42, 0), tag(43, -30)));   // the nearest tag unsure, another sure
+        assertFalse(gardenUp());                          // no tags
+    }
+
+    @Test
+    @DisplayName("Auto H: after the garden side wait, garden up goes straight to the launch, nothing seen to the fallback")
+    void autoHAfterTheWait() {
+        java.util.List<com.pedropathing.paths.Path> paths = new AutoStrategyH().BuildPaths();
+        int wait = paths.indexOf(PedroAuto.WAIT_FOR_GARDEN_SIDE_UP);
+        int fallback = paths.indexOf(PedroAuto.IF_NOT_TIPPED) + 1;
+        // Garden side seen: the IF is passed through, nothing looks at the hive again.
+        assertEquals(wait + 2, PedroAuto.NextStep(paths, wait, org.firstinspires.ftc.teamcode.types.HiveUp.GARDEN_SIDE));
+        assertEquals(PedroAuto.LAUNCH_UNTIL_EMPTY, paths.get(wait + 2));
+        // Gave up: straight to the through-the-hive fallback.
+        assertEquals(fallback, PedroAuto.NextStep(paths, wait, org.firstinspires.ftc.teamcode.types.HiveUp.NOTHING));
+    }
 }

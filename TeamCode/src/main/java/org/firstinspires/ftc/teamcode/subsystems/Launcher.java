@@ -90,6 +90,8 @@ public class Launcher implements Subsystem {
     /** A fixed speed for this launch spot (an auto's LaunchSpots), RPM. NaN = the camera sets it. */
     private double mFixedPollenRpm = Double.NaN;
     private double mFixedNectarRpm = Double.NaN;
+    /** false: the camera's distance is worked out and kept, but never sets the speed. */
+    private boolean mCameraSetsSpeed = true;
     /** What the camera's distance last asked for, fixed speed or not, RPM. NaN = not yet. */
     private double mCameraPollenRpm = Double.NaN;
     private double mCameraNectarRpm = Double.NaN;
@@ -317,6 +319,9 @@ public class Launcher implements Subsystem {
         } else if (!Double.isNaN(mFixedPollenRpm)) {
             mProperties.pollenLauncherRpm = mFixedPollenRpm;
             pollenPart = String.format(Locale.US, "pollen FIXED %.0f (camera %.0f)", mFixedPollenRpm, mCameraPollenRpm);
+        } else if (!mCameraSetsSpeed) {
+            pollenPart = String.format(Locale.US, "pollen camera off, holding %.0f (camera %.0f)",
+                    mProperties.pollenLauncherRpm, mCameraPollenRpm);
         } else {
             mProperties.pollenLauncherRpm = KeepInRange(pollenTableRpm + mProperties.launcherRangeTrimRpm);
             pollenPart = String.format(Locale.US, "pollen %.0f trim %+.0f = %.0f",
@@ -329,6 +334,9 @@ public class Launcher implements Subsystem {
         } else if (!Double.isNaN(mFixedNectarRpm)) {
             mProperties.nectarLauncherRpm = mFixedNectarRpm;
             nectarPart = String.format(Locale.US, "nectar FIXED %.0f (camera %.0f)", mFixedNectarRpm, mCameraNectarRpm);
+        } else if (!mCameraSetsSpeed) {
+            nectarPart = String.format(Locale.US, "nectar camera off, holding %.0f (camera %.0f)",
+                    mProperties.nectarLauncherRpm, mCameraNectarRpm);
         } else {
             mProperties.nectarLauncherRpm = KeepInRange(nectarTableRpm + mProperties.nectarRangeTrimRpm);
             nectarPart = String.format(Locale.US, "nectar %.0f trim %+.0f = %.0f",
@@ -491,6 +499,11 @@ public class Launcher implements Subsystem {
         if (!Double.isNaN(mFixedNectarRpm) && !mNectarSettle.IsActive()) {
             mProperties.nectarLauncherRpm = mFixedNectarRpm;
         }
+    }
+
+    /** false: the camera's distance never sets the speed (autos with autoCameraRpm off). */
+    public void SetCameraSetsSpeed(boolean cameraSetsSpeed) {
+        mCameraSetsSpeed = cameraSetsSpeed;
     }
 
     /** Back to the camera for both launchers. */

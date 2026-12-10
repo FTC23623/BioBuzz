@@ -92,6 +92,27 @@ public enum HiveUp {
         return NOTHING;
     }
 
+    /**
+     * Does ANY tag in view say this side is up? Each tag is read on its own, like
+     * {@link #FromLook}: its own cell up, or (with downCounts) its cell down, the other side
+     * up. More tags than the nearest one, so one tag read badly can't hide a tip.
+     *
+     * @param fromRoll read each tag's roll (true) or its pitch
+     */
+    public static boolean AnyTagSays(HiveUp wanted, java.util.List<TagLook> tags, boolean fromRoll,
+                                     double upMinDeg, double upMaxDeg, double downMinDeg, double downMaxDeg,
+                                     boolean downCounts, int[][] gardenTags, int[][] flowerTags) {
+        for (TagLook tag : tags) {
+            double angle = tag.Angle(fromRoll);
+            boolean up = InWindow(angle, upMinDeg, upMaxDeg);
+            boolean down = downCounts && InWindow(angle, downMinDeg, downMaxDeg);
+            if (FromLook(up, down, tag.id, gardenTags, flowerTags) == wanted) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean InAny(int tagId, int[][] ranges) {
         for (int[] range : ranges) {
             if (tagId >= range[0] && tagId <= range[1]) {

@@ -138,7 +138,7 @@ public class BotProperties {
     /** Mecanum wheels strafe a bit slower than they drive, so strafe gets a small boost. */
     public double driveStrafeGain = 1.1;
     /** Most a drive motor's power may change in one loop. 0.2 means 0 to full in 5 loops. */
-    public double driveMotorSlewRate = 0.15;
+    public double driveMotorSlewRate = 0.2;
     /** Loops a button must be held before it counts. Filters out electrical noise. */
     public int debounce = 3;
     /**
@@ -722,12 +722,12 @@ public class BotProperties {
      */
     public boolean autoRunScoring = true;
     /**
-     * In an auto, true: the intake roller runs along with the transfer from START. false
-     * (today): only the transfer runs, and the intake roller comes on only during a FLOWER
-     * step, so the robot doesn't pick up extra balls while driving (coach, 2026-11-03). To
-     * intake on purpose, put INTAKE_ON and INTAKE_OFF steps in the paths (docs/decisions/0047).
+     * In an auto, true (coach, 2026-12-08): the intake roller runs along with the transfer
+     * from START to the end, and INTAKE_OFF leaves it on; the ball count reject (4 or more)
+     * keeps the robot from holding too many. false: only the transfer runs, and the roller
+     * comes on only for FLOWER steps and between INTAKE_ON and INTAKE_OFF (docs/decisions/0047).
      */
-    public boolean autoIntakeRoller = false;
+    public boolean autoIntakeRoller = true;
     /** How long a 90-degree turn takes at full speed, in seconds. A guess: CHECK on the robot. */
     public double autoQuarterTurnSeconds = 1;
     /**
@@ -820,6 +820,19 @@ public class BotProperties {
      */
     public double autoTipLookSeconds = 1.25;
     /**
+     * A WAIT_FOR_FLOWER_SIDE_UP asks "did it tip?" this often, in seconds (coach, 2026-12-08:
+     * every loop made the looks error prone, back to 0.1).
+     */
+    public double autoTipPollSeconds = 0.1;
+    /** The same for WAIT_FOR_GARDEN_SIDE_UP, Auto H's wait for the second tip. */
+    public double autoGardenTipPollSeconds = 0.05;
+    /**
+     * WAIT_FOR_GARDEN_SIDE_UP waits for the partner's SECOND tip: first the hive must be seen
+     * tipped away (flower side up), then garden side up counts. false: garden side up counts
+     * at once, even if the hive never moved (coach, 2026-12-08).
+     */
+    public boolean autoGardenWaitNeedsTipAway = true;
+    /**
      * CHECK_TIPPED: true = the tag's roll must be in the "up" window below too, since the
      * hive's tags can be seen before the basket tips. false = any tag of ours counts as
      * tipped.
@@ -902,11 +915,21 @@ public class BotProperties {
      * the same as autoFlowerDwellSeconds above, which is the hold inside a whole FLOWER step.
      */
     public double autoFlowerDwellStepSeconds = 0.5;
+    /** How long the intake runs on the garden flower, after the push into it, in seconds (was 0.5). */
+    public double autoGardenFlowerDwellSeconds = 1.0;
+    /** How long Gold waits at home left for the human player's balls, in seconds (was 0.5). */
+    public double autoHumanPlayerDwellSeconds = 1.5;
     /**
      * Autos: launch spots in opMode/LaunchSpots get their fixed speeds there instead of the
      * camera's, which reads the distance while the robot is still rolling in (2026-12-08).
      */
     public boolean autoFixedRpm = true;
+    /**
+     * Autos: true lets the camera's distance set the launcher speed away from the
+     * LaunchSpots spots. false (2026-12-08): it never does; a launch off every spot uses
+     * pollenLauncherRpm / nectarLauncherRpm. LOG_RPM still writes down what the camera asks.
+     */
+    public boolean autoCameraRpm = false;
     /** How near a LaunchSpots spot the robot must be, in inches, for its speeds. */
     public double autoFixedRpmRadiusIn = 3;
     /** How long a LOG_RPM step holds still before it writes the speeds down, in seconds. */
@@ -939,9 +962,23 @@ public class BotProperties {
     /**
      * Autos: true = LAUNCH, LAUNCH_NECTAR and LAUNCH_UNTIL_EMPTY also turn to the hive when
      * the camera sees one of our tags as the launch starts (at most autoAimSeconds). No tag
-     * in view: they launch at once, facing the way the path ended. On since 2026-12-05.
+     * in view: they launch at once, facing the way the path ended. Off (coach, 2026-12-08):
+     * autos launch facing the heading the auto drove to; the turn aim would have made is
+     * written to AimLog.csv instead, to set those headings from.
      */
-    public boolean autoLaunchesCorrectAim = true;
+    public boolean autoLaunchesCorrectAim = false;
+    /**
+     * Autos: true = LAUNCH_WHEN_TAG_SEEN turns to the hive once it sees a tag. false (coach,
+     * 2026-12-08): it still waits for the tag, then launches facing the way it is.
+     */
+    public boolean autoTagLaunchAims = false;
+    /**
+     * Autos: every launch is first turned this many degrees to the RIGHT of the heading the
+     * auto drove to (negative = left), to favor the pollen launcher while the robot holds only
+     * pollen (coach, 2026-12-09). A DEAD_HEADING step turns it off for the rest of the auto,
+     * for the launches after nectar is picked up. 0 = off.
+     */
+    public double autoPollenAimDeg = 4;
 
     // Speed control gains. Tune on the robot: kF first, then kP, then kI (see 0009).
     /** Feed forward: power per RPM of target. Does most of the work. 0.000242 x 2475 = 0.60. */

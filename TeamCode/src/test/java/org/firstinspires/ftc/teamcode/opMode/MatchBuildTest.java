@@ -30,6 +30,7 @@ class MatchBuildTest {
             "AutoStrategyF", "AutoStrategyFBlue", "AutoStrategyFRed",
             "AutoStrategyG", "AutoStrategyGBlue", "AutoStrategyGRed",
             "AutoStrategyH", "AutoStrategyHBlue", "AutoStrategyHRed",
+            "AutoStrategyHOuterHive", "AutoStrategyHOuterHiveBlue", "AutoStrategyHOuterHiveRed",
             "AutoStrategyGold", "AutoStrategyGoldBlue", "AutoStrategyGoldRed",
             "AutoRpmSurvey",
             "HyDrive", "HyDriveBlue", "HyDriveRed"};

@@ -35,7 +35,7 @@ class VisualizerExportTest {
     private static final double wallMarginIn = 5;
 
     private static final PedroAuto[] AUTOS = {new AutoStrategyA(), new AutoStrategyB(), new AutoStrategyC(),
-            new AutoStrategyGardenD(), new AutoStrategyGardenE(), new AutoStrategyF(), new AutoStrategyG(), new AutoStrategyH(), new AutoStrategyGold(),
+            new AutoStrategyGardenD(), new AutoStrategyGardenE(), new AutoStrategyF(), new AutoStrategyG(), new AutoStrategyH(), new AutoStrategyHOuterHive(), new AutoStrategyGold(),
             new AutoRpmSurvey()};
 
     /** One auto's route as field spots: the start, then where each path ends. */

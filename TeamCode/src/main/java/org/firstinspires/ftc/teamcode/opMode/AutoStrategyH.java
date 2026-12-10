@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opMode;
 
+import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
 import com.pedropathing.api.PoseFactory;
@@ -16,9 +17,9 @@ import java.util.List;
  *
  * <ol>
  *   <li>launch, then sweep the garden row into the corner,
- *   <li>go to launch spot 2 and wait for the partner to tip the garden side back up,
+ *   <li>go to launch spot 1 and wait for the partner to tip the garden side back up,
  *   <li>launch what we hold, then work the garden flower,
- *   <li>come back to launch spot 2 and launch,
+ *   <li>come back to launch spot 1 and launch,
  *   <li>park at home right.
  * </ol>
  *
@@ -49,16 +50,13 @@ public class AutoStrategyH extends FieldAuto {
         PoseFactory poseFactory = PoseFactory.degrees();
 
         // Field spots, the same as Auto G's: x, y in inches, heading in degrees.
-        Pose launchSpot1 = poseFactory.of(41, 12, 250);
+        Pose launchSpot1 = poseFactory.of(41, 12, 251);
         Pose launchSpot1Segment1Start = poseFactory.of(41, 12, 270);
-        Pose gardenFlowerPickup = poseFactory.of(13, 46.8224, 180);
-        Pose gardenFlowerPickupIntake = poseFactory.of(11, 46.8224, 180);
+        Pose gardenFlowerPickup = poseFactory.of(12.5, 46.8224, 180);
+        Pose gardenFlowerPickupIntake = poseFactory.of(11.5, 46.8224, 180);
         Pose tipDetectSpot = poseFactory.of(22.0341, 46.9085, 180);
-        // Launch spot 2: the garden side one (G's bLaunchSpot2).
-        Pose launchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
-        Pose launchSpot2TurnStart = poseFactory.of(35.8914, 18.0748, 180);
-        // Home right: in the loading zone, 26 in closer to the garden than G's home left.
-        Pose homeRight = poseFactory.of(15.1484, 91.7445, 180);
+        // Home right: in the loading zone, 19 in closer to the garden than G's home left.
+        Pose homeRight = poseFactory.of(15.1484, 95.7445, 180);
 
         // The garden sweep. The robot faces 180 with its left side on the bottom wall.
         double gardenCenterY = botProperties.frameWidthIn / 2;
@@ -70,26 +68,19 @@ public class AutoStrategyH extends FieldAuto {
         Pose sweepTurnSpot = poseFactory.of(40, 14, 180);
 
         Path launchSpot1Path = line(START, launchSpot1).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1Segment1Start, launchSpot1)));
-        Path gardenFlowerPickupPath = line(launchSpot2, gardenFlowerPickup).heading(Interpolator.piecewise().until(0.5, Interpolator.linear(launchSpot2, gardenFlowerPickup)).until(1, Interpolator.linear(gardenFlowerPickup, gardenFlowerPickup)));
+        Path gardenFlowerPickupPath = line(launchSpot1, gardenFlowerPickup).heading(Interpolator.piecewise().until(0.5, Interpolator.linear(launchSpot1, gardenFlowerPickup)).until(1, Interpolator.linear(gardenFlowerPickup, gardenFlowerPickup)));
         Path gardenFlowerPickupIntakePath = line(gardenFlowerPickup, gardenFlowerPickupIntake).constant(gardenFlowerPickupIntake);
         Path tipDetectSpotPath = line(gardenFlowerPickup, tipDetectSpot).constant(tipDetectSpot);
-        Path flowerToLaunchPath = line(tipDetectSpot, launchSpot2).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot2TurnStart, launchSpot2)));
+        Path flowerToLaunchPath = line(tipDetectSpot, launchSpot1).heading(Interpolator.piecewise().until(1, Interpolator.linear(tipDetectSpot, launchSpot1)));
         Path sweepTurnPath = line(launchSpot1, sweepTurnSpot).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1, sweepTurnSpot)));
         Path gardenRunUpPath = line(sweepTurnSpot, gardenRunUp).constant(gardenRunUp);
         Path gardenSweepPath = line(gardenRunUp, gardenCorner).constant(gardenCorner);
-        // Back out of the corner facing 180 for 40%, then turn.
-        Path cornerToLaunchPath = line(gardenCorner, launchSpot2).heading(Interpolator.piecewise().until(0.4, Interpolator.constant(gardenCorner)).until(1, Interpolator.linear(gardenCorner, launchSpot2)));
-        Path homePath = line(launchSpot2, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot2, homeRight)));
-
-        // Never saw the garden side up: through the hive to launch on the flower side. The
-        // spots are Auto G's, and like G it drives the hive backward, facing 270.
-        Pose hiveGardenEnd = poseFactory.of(58.8007, 42.318, 270);
-        Pose hiveFlowerEnd = poseFactory.of(58.5284, 99.9062, 270);
-        Pose flowerSideLaunch = poseFactory.of(43.7238, 127, 100);
-        Path toHivePath = line(launchSpot2, hiveGardenEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot2, hiveGardenEnd)));
-        Path throughHivePath = line(hiveGardenEnd, hiveFlowerEnd).constant(hiveFlowerEnd);
-        Path toFlowerSideLaunchPath = line(hiveFlowerEnd, flowerSideLaunch).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveFlowerEnd, flowerSideLaunch)));
-        Path flowerSideHomePath = line(flowerSideLaunch, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(flowerSideLaunch, homeRight)));
+        // All garden side launches are at launch 1: the camera reads the tip better from there
+        // than from launch 2 (2026-12-08). Out of the corner on a curve that rises off the
+        // wall (about 15 in) before it turns, facing 180 for the first 40%.
+        Pose cornerCurve = poseFactory.of(36, 22, 180);
+        Path cornerToLaunchPath = curve(gardenCorner, cornerCurve, launchSpot1).heading(Interpolator.piecewise().until(0.4, Interpolator.constant(gardenCorner)).until(1, Interpolator.linear(gardenCorner, launchSpot1)));
+        Path homePath = line(launchSpot1, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1, homeRight)));
 
         List<Path> pathsList = new ArrayList<>();
         pathsList.add(launchSpot1Path);
@@ -109,7 +100,7 @@ public class AutoStrategyH extends FieldAuto {
         pathsList.add(FLOWER_OUT);
         pathsList.add(gardenFlowerPickupPath);
         pathsList.add(gardenFlowerPickupIntakePath);
-        pathsList.add(FLOWER_DWELL);
+        pathsList.add(DWELL(botProperties.autoGardenFlowerDwellSeconds));   // intake on the flower
         pathsList.add(tipDetectSpotPath);
         pathsList.add(FLOWER_IN);
         pathsList.add(INTAKE_OFF);
@@ -118,14 +109,33 @@ public class AutoStrategyH extends FieldAuto {
         pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(homePath);
         pathsList.add(IF_NOT_TIPPED);
+        AddTimeoutSteps(pathsList, poseFactory, launchSpot1, homeRight);
+        pathsList.add(END_IF);
+
+        return pathsList;
+    }
+
+    /**
+     * What runs when the garden side never came up (the steps under IF_NOT_TIPPED), from launch
+     * spot 1: through the hive to launch on the flower side, then park at home right. Like G it
+     * drives the hive backward, facing 270. {@link AutoStrategyHOuterHive} changes this to go
+     * around the outside of the hive instead.
+     */
+    protected void AddTimeoutSteps(List<Path> pathsList, PoseFactory poseFactory, Pose launchSpot1, Pose homeRight) {
+        // The spots are Auto G's.
+        Pose hiveGardenEnd = poseFactory.of(58.8007, 42.318, 270);
+        Pose hiveFlowerEnd = poseFactory.of(58.5284, 99.9062, 270);
+        Pose flowerSideLaunch = poseFactory.of(43.7238, 125, 111);
+        Path toHivePath = line(launchSpot1, hiveGardenEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot1, hiveGardenEnd)));
+        Path throughHivePath = line(hiveGardenEnd, hiveFlowerEnd).constant(hiveFlowerEnd);
+        Path toFlowerSideLaunchPath = line(hiveFlowerEnd, flowerSideLaunch).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveFlowerEnd, flowerSideLaunch)));
+        Path flowerSideHomePath = line(flowerSideLaunch, homeRight).heading(Interpolator.piecewise().until(1, Interpolator.linear(flowerSideLaunch, homeRight)));
+
         pathsList.add(toHivePath);
         pathsList.add(throughHivePath);
         pathsList.add(toFlowerSideLaunchPath);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);
         pathsList.add(flowerSideHomePath);
-        pathsList.add(END_IF);
-
-        return pathsList;
     }
 }

@@ -597,6 +597,13 @@ public class Bot {
         }
     }
 
+    /** false: the camera's distance never sets the launcher speed. */
+    public void SetCameraSetsLauncherSpeed(boolean cameraSetsSpeed) {
+        if (mLauncher != null) {
+            mLauncher.SetCameraSetsSpeed(cameraSetsSpeed);
+        }
+    }
+
     /** Back to the camera's distance for both launchers. */
     public void ClearFixedLauncherRpm() {
         if (mLauncher != null) {
@@ -839,6 +846,30 @@ public class Bot {
                         mProperties.autoTagDownMinDeg, mProperties.autoTagDownMaxDeg);
         return HiveUp.FromLook(SeesTippedHive(), down, mVision.GetTagId(),
                 mProperties.gardenSideTags, mProperties.flowerSideTags);
+    }
+
+    /**
+     * Does the camera say this side of our hive is up? Yes if the nearest tag says so
+     * ({@link #SeesHiveUp()}), or any other tag of ours in view does.
+     */
+    public boolean SeesSideUp(HiveUp wanted) {
+        if (SeesHiveUp() == wanted) {
+            return true;
+        }
+        return HiveUp.AnyTagSays(wanted, mVision.GetTagsInView(), mProperties.autoTipFromRoll,
+                mProperties.autoTagUpMinDeg, mProperties.autoTagUpMaxDeg,
+                mProperties.autoTagDownMinDeg, mProperties.autoTagDownMaxDeg,
+                mProperties.autoDownMeansOtherSideUp, mProperties.gardenSideTags, mProperties.flowerSideTags);
+    }
+
+    /** Every tag in view as "id:angle", for the tip logs. "no tags" with none. */
+    public String TipLookText() {
+        StringBuilder text = new StringBuilder();
+        for (TagLook tag : mVision.GetTagsInView()) {
+            text.append(String.format(java.util.Locale.US, "%s%d:%.0f", text.length() == 0 ? "" : " ",
+                    tag.id, tag.Angle(mProperties.autoTipFromRoll)));
+        }
+        return text.length() == 0 ? "no tags" : text.toString();
     }
 
     /** Every tag of ours in the newest picture, each with its own angles (Test: Tip Detection). */

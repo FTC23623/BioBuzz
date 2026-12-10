@@ -74,35 +74,35 @@ public class AutoStrategyG extends FieldAuto {
         PoseFactory poseFactory = PoseFactory.degrees();
 
         // Field spots from the visualizer: x, y in inches, heading in degrees.
-        Pose launchSpot1 = poseFactory.of(41, 12, 250);
+        Pose launchSpot1 = poseFactory.of(41, 12, 251);
         Pose launchSpot1Segment1Start = poseFactory.of(41, 12, 270);
-        Pose launchSpot1Segment1End = poseFactory.of(41, 12, 250);
-        Pose gardenFlowerPickup = poseFactory.of(13, 46.8224, 180);
-        Pose gardenFlowerPickupIntake = poseFactory.of(11, 46.8224, 180);
-        Pose gardenFlowerPickupSegment1Start = poseFactory.of(13, 46.8224, 270);
-        Pose gardenFlowerPickupSegment1End = poseFactory.of(13, 46.8224, 180);
-        Pose gardenFlowerPickupSegment2Start = poseFactory.of(13, 46.8224, 180);
-        Pose gardenFlowerPickupSegment2End = poseFactory.of(13, 46.8224, 180);
+        Pose launchSpot1Segment1End = poseFactory.of(41, 12, 251);
+        Pose gardenFlowerPickup = poseFactory.of(12.5, 46.8224, 180);
+        Pose gardenFlowerPickupIntake = poseFactory.of(11.5, 46.8224, 180);
+        Pose gardenFlowerPickupSegment1Start = poseFactory.of(12.5, 46.8224, 270);
+        Pose gardenFlowerPickupSegment1End = poseFactory.of(12.5, 46.8224, 180);
+        Pose gardenFlowerPickupSegment2Start = poseFactory.of(12.5, 46.8224, 180);
+        Pose gardenFlowerPickupSegment2End = poseFactory.of(12.5, 46.8224, 180);
         Pose tipDetectSpot = poseFactory.of(22.0341, 46.9085, 180);
-        Pose launchSpot2 = poseFactory.of(43.7238, 127, 100);
-        Pose launchSpot2Segment1Start = poseFactory.of(43.7238, 127, 180);
-        Pose launchSpot2Segment1End = poseFactory.of(43.7238, 127, 65);
-        Pose launchSpot2Segment2Start = poseFactory.of(43.7238, 127, 65);
-        Pose launchSpot2Segment2End = poseFactory.of(43.7238, 127, 100);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 126, 90);
-        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 126, 95);
-        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 126, 90);
-        Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
-        Pose launchSpot3Segment1Start = poseFactory.of(31.3301, 120.7353, 90);
-        Pose launchSpot3Segment1End = poseFactory.of(31.3301, 120.7353, 120);
+        Pose launchSpot2 = poseFactory.of(43.7238, 125, 111);
+        Pose launchSpot2Segment1Start = poseFactory.of(43.7238, 125, 180);
+        Pose launchSpot2Segment1End = poseFactory.of(43.7238, 125, 65);
+        Pose launchSpot2Segment2Start = poseFactory.of(43.7238, 125, 65);
+        Pose launchSpot2Segment2End = poseFactory.of(43.7238, 125, 111);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
+        Pose homeFlowerPickupSegment1Start = poseFactory.of(46.4065, 127, 95);
+        Pose homeFlowerPickupSegment1End = poseFactory.of(46.4065, 127, 90);
+        Pose launchSpot3 = poseFactory.of(31.3301, 118.7353, 127);
+        Pose launchSpot3Segment1Start = poseFactory.of(31.3301, 118.7353, 90);
+        Pose launchSpot3Segment1End = poseFactory.of(31.3301, 118.7353, 127);
         // Home left: in the loading zone, the intake faces 180, toward the drivers (the x = 0 wall),
         // where the human player is. Both branches park here, and Auto F uses the same pose. Left
         // is the drivers' left looking at the field (up the wall). If the human player is on the
         // other side, change the 180.
-        Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
-        // Home right: the drivers' right end of the loading zone, 26 in closer to the garden (down
+        Pose homeLeft = poseFactory.of(15.1484, 114.7445, 180);
+        // Home right: the drivers' right end of the loading zone, 19 in closer to the garden (down
         // the x = 0 wall). NOT USED YET.
-        Pose homeRight = poseFactory.of(homeLeft.x(), homeLeft.y() - 26, 180);
+        Pose homeRight = poseFactory.of(homeLeft.x(), homeLeft.y() - 19, 180);
 
         Pose bLaunchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
         Pose bLaunchSpot2Segment1Start = poseFactory.of(35.8914, 18.0748, 180);
@@ -112,10 +112,10 @@ public class AutoStrategyG extends FieldAuto {
         Pose bHiveTunnelStartSegment1End = poseFactory.of(58.8007, 42.318, 270);
         Pose bHiveTunnelEnd = poseFactory.of(58.5284, 99.9062, -90);
         Pose bHiveTunnelEndSegment1Heading = poseFactory.of(58.5284, 99.9062, 270);
-        Pose bFlowerPickup = poseFactory.of(46.8224, 130, 270);
-        Pose bLauchSpot3 = poseFactory.of(33.3954, 119.2938, 300);
-        Pose bLauchSpot3Segment1Start = poseFactory.of(33.3954, 119.2938, 270);
-        Pose bLauchSpot3Segment1End = poseFactory.of(33.3954, 119.2938, 300);
+        Pose bFlowerPickup = poseFactory.of(46.8224, 128, 270);
+        Pose bLauchSpot3 = poseFactory.of(33.3954, 117.2938, 300);
+        Pose bLauchSpot3Segment1Start = poseFactory.of(33.3954, 117.2938, 270);
+        Pose bLauchSpot3Segment1End = poseFactory.of(33.3954, 117.2938, 300);
 
         // ---- Garden pickup: poses only, NOT in pathsList yet ----------------------------------
         // The garden is the corner (0, 0): four pollen in a row along the bottom wall. Pinpoint
@@ -189,7 +189,7 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(FLOWER_OUT);
         pathsList.add(gardenFlowerPickupPath);
         pathsList.add(gardenFlowerPickupIntakePath);
-        pathsList.add(FLOWER_DWELL);
+        pathsList.add(DWELL(botProperties.autoGardenFlowerDwellSeconds));   // intake on the flower
         pathsList.add(tipDetectSpotPath);
         pathsList.add(FLOWER_IN);
         pathsList.add(INTAKE_OFF);

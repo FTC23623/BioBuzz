@@ -50,11 +50,11 @@ public class AutoStrategyGold extends FieldAuto {
 
         // Field spots, all from Autos G and H: x, y in inches, heading in degrees.
         Pose gardenLaunch2 = poseFactory.of(35.8914, 18.0748, 245);
-        Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
-        Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
+        Pose launchSpot3 = poseFactory.of(31.3301, 118.7353, 127);
+        Pose homeLeft = poseFactory.of(15.1484, 114.7445, 180);
         Pose homeCloser = poseFactory.of(homeLeft.x() - botProperties.autoHomeNudgeIn, homeLeft.y(), 180);
-        Pose gardenFlowerPickup = poseFactory.of(13, 46.8224, 180);
-        Pose gardenFlowerPickupIntake = poseFactory.of(11, 46.8224, 180);
+        Pose gardenFlowerPickup = poseFactory.of(12.5, 46.8224, 180);
+        Pose gardenFlowerPickupIntake = poseFactory.of(11.5, 46.8224, 180);
         Pose tipDetectSpot = poseFactory.of(22.0341, 46.9085, 180);
 
         // The garden sweep, as in Auto H: facing 180, left side on the bottom wall.
@@ -98,7 +98,7 @@ public class AutoStrategyGold extends FieldAuto {
         pathsList.add(FLOWER_OUT);
         pathsList.add(toGardenFlowerPath);
         pathsList.add(gardenFlowerIntakePath);
-        pathsList.add(FLOWER_DWELL);
+        pathsList.add(DWELL(botProperties.autoGardenFlowerDwellSeconds));   // intake on the flower
         pathsList.add(backOffFlowerPath);
         pathsList.add(FLOWER_IN);
         pathsList.add(gardenFlowerToLaunchPath);
@@ -106,7 +106,8 @@ public class AutoStrategyGold extends FieldAuto {
         // Human player at home left, then launch 3.
         pathsList.add(toHomeLeftPath);
         pathsList.add(homeNudgePath);
-        pathsList.add(FLOWER_DWELL);   // a moment for the human player's balls
+        pathsList.add(DWELL(botProperties.autoHumanPlayerDwellSeconds));   // time for the human player's balls
+        pathsList.add(DEAD_HEADING);   // nectar now: this launch faces the dead heading
         pathsList.add(homeToLaunch3Path);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
 

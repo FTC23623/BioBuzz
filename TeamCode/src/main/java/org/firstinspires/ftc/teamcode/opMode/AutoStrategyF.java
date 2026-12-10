@@ -24,7 +24,16 @@ import java.util.List;
  *       them: LAUNCH, FLOWER, INTAKE_ON, INTAKE_OFF, CHECK_TIPPED and the IF steps.
  * </ol>
  *
- * <p>Right now it only backs 12 inches off the wall, so there is something to run.
+ * <p>The route (coach, 2026-12-08):
+ * <ol>
+ *   <li>start, then go to launch 3,
+ *   <li>wait for the flower side to tip up (or {@code autoFlowerSideWaitSeconds}), then launch,
+ *   <li>work the home flower with the intake on,
+ *   <li>back to launch 3 and launch,
+ *   <li>home left, intake on, for the human player's nectar,
+ *   <li>with 7 seconds left, look at the hive: flower side still up, then launch 3, launch
+ *       the nectar and back to home left. Down: stay at home left.
+ * </ol>
  */
 // Group "Auto" (it reads the alliance magnet), like the others. At the end it picks HyDrive.
 @Autonomous(name = "Auto: " + AutoStrategyF.NAME, group = "Auto", preselectTeleOp = HyDrive.NAME)
@@ -58,63 +67,42 @@ public class AutoStrategyF extends FieldAuto {
     protected List<Path> BuildPaths() {
         PoseFactory poseFactory = PoseFactory.degrees();
 
-        // Field spots from the visualizer: x, y in inches, heading in degrees.
-        Pose offTheWall = poseFactory.of(55, 129, 95);
-        Pose homeFlowerPickup = poseFactory.of(46.4065, 126, 90);
+        // Field spots: x, y in inches, heading in degrees.
+        Pose launchSpot3 = poseFactory.of(31.3301, 118.7353, 127);
+        Pose homeFlowerPickup = poseFactory.of(46.4065, 127, 90);
         // Home left: the loading zone, the intake facing the drivers (180). The same pose as Auto G's.
-        Pose homeLeft = poseFactory.of(15.1484, 117.7445, 180);
+        Pose homeLeft = poseFactory.of(15.1484, 114.7445, 180);
 
-
-        Path offTheWallPath = line(START, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(START, offTheWall)));
-        Path homeFlowerPickupPath = line(offTheWall, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeFlowerPickup)));
-        Path secondLaunchPath = line(homeFlowerPickup, offTheWall).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, offTheWall)));
-        Path secondLaunchToHome = line(offTheWall, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, homeLeft)));
-
-        // ---- Flower side never came up: through the hive to the garden side and back --------
-        // The same spots as Auto G's. The robot faces 270 the whole way through the hive.
-        Pose launchSpot2 = poseFactory.of(35.8914, 18.0748, 245);
-        Pose hiveGardenEnd = poseFactory.of(58.8007, 42.318, 270);
-        Pose hiveFlowerEnd = poseFactory.of(58.5284, 99.9062, 270);
-        Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
-
-        Path toHivePath = line(offTheWall, hiveFlowerEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(offTheWall, hiveFlowerEnd)));
-        Path hiveToGardenPath = line(hiveFlowerEnd, hiveGardenEnd).constant(hiveGardenEnd);
-        Path toLaunchSpot2Path = line(hiveGardenEnd, launchSpot2).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveGardenEnd, launchSpot2)));
-        Path backToHivePath = line(launchSpot2, hiveGardenEnd).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot2, hiveGardenEnd)));
-        Path hiveToFlowerSidePath = line(hiveGardenEnd, hiveFlowerEnd).constant(hiveFlowerEnd);
-        Path hiveToFlowerPath = line(hiveFlowerEnd, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(hiveFlowerEnd, homeFlowerPickup)));
-        Path toLaunchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, launchSpot3)));
-        Path launchSpot3ToHomePath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
+        // Off the wall facing 90 for the first 30%, then turn: turning against the top wall
+        // would catch a corner on it.
+        Path toLaunchSpot3Path = line(START, launchSpot3).heading(Interpolator.piecewise().until(0.3, Interpolator.constant(START)).until(1, Interpolator.linear(START, launchSpot3)));
+        Path toHomeFlowerPath = line(launchSpot3, homeFlowerPickup).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeFlowerPickup)));
+        Path backToLaunchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, launchSpot3)));
+        Path toHomeLeftPath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
+        Path homeToLaunchSpot3Path = line(homeLeft, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeLeft, launchSpot3)));
+        Path backHomeLeftPath = line(launchSpot3, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(launchSpot3, homeLeft)));
 
         List<Path> paths = new ArrayList<>();
-        paths.add(offTheWallPath);
-        paths.add(WAIT_FOR_FLOWER_SIDE_UP);
-        paths.add(IF_FLOWER_SIDE_UP);
+        paths.add(toLaunchSpot3Path);
+        paths.add(WAIT_FOR_FLOWER_SIDE_UP);   // gives up after autoFlowerSideWaitSeconds
         paths.add(LAUNCH_WHEN_TAG_SEEN);
         paths.add(INTAKE_ON);
-        paths.add(homeFlowerPickupPath);
+        paths.add(toHomeFlowerPath);
         paths.add(FLOWER);
-        paths.add(secondLaunchPath);
+        paths.add(backToLaunchSpot3Path);
         paths.add(INTAKE_OFF);
         paths.add(LAUNCH_UNTIL_EMPTY);
         paths.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
-        paths.add(secondLaunchToHome);
-        paths.add(IF_NOT_TIPPED);
-        paths.add(toHivePath);
-        paths.add(hiveToGardenPath);
-        paths.add(toLaunchSpot2Path);
+        paths.add(toHomeLeftPath);   // the human player feeds nectar here
+        paths.add(WAIT_UNTIL_SECONDS_LEFT);   // autoWaitUntilSecondsLeft (7) left
+        paths.add(CHECK_TIPPED);   // is the flower side still up?
+        paths.add(IF_FLOWER_SIDE_UP);
+        paths.add(homeToLaunchSpot3Path);
+        paths.add(DEAD_HEADING);   // nectar now: no pollen offset
         paths.add(LAUNCH_UNTIL_EMPTY);
-        paths.add(backToHivePath);
-        paths.add(hiveToFlowerSidePath);
-        paths.add(INTAKE_ON);
-        paths.add(hiveToFlowerPath);
-        paths.add(FLOWER);
-        paths.add(toLaunchSpot3Path);
-        paths.add(INTAKE_OFF);
-        paths.add(LAUNCH_UNTIL_EMPTY);
-        paths.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
-        paths.add(launchSpot3ToHomePath);
+        paths.add(backHomeLeftPath);
         paths.add(END_IF);
+        // Flower side down (or nothing seen): the robot just stays at home left.
         return paths;
     }
 }

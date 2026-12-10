@@ -39,13 +39,16 @@ public final class LaunchSpots {
         }
     }
 
+    // First try, 2026-12-08: the RPM Survey's numbers. All but garden launch 2 are the top of
+    // the camera curve (140 in or more away). Tune each spot by test shots from here.
+    // 2026-12-08: the flower side spots moved 2 in nearer the hive, 20 RPM less.
     //                                 name                 x        y         pollen RPM  nectar RPM
     public static final List<Spot> SPOTS = Collections.unmodifiableList(Arrays.asList(
-            new Spot("Garden launch 1",  41,      12,       0,          0),
-            new Spot("Garden launch 2",  35.8914, 18.0748,  0,          0),
-            new Spot("Launch 3",         31.3301, 120.7353, 0,          0),
-            new Spot("Flower launch 2",  43.7238, 127,      0,          0),
-            new Spot("Flower launch 1",  55,      129,      0,          0)));
+            new Spot("Garden launch 1",  41,      12,       2980,       3155),
+            new Spot("Garden launch 2",  35.8914, 18.0748,  2954,       3129),
+            new Spot("Launch 3",         31.3301, 118.7353, 2955,       3130),
+            new Spot("Flower launch 2",  43.7238, 125,      2955,       3130),
+            new Spot("Flower launch 1",  55,      127,      2955,       3130)));
 
     /** The nearest spot within radiusIn of (x, y) with a speed filled in, or null. */
     public static Spot Near(double x, double y, double radiusIn) {

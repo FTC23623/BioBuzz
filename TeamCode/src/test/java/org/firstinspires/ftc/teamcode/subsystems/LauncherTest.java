@@ -736,4 +736,17 @@ class LauncherTest {
         launcher.Process();
         assertEquals(cameraPollen, launcher.GetPollenTargetRpm(), EPS);
     }
+
+    @Test
+    @DisplayName("camera off: the speed holds, but the camera's ask is still kept for the logs")
+    void cameraOff() {
+        properties.launcherRangeTuning = true;
+        properties.pollenLauncherRpm = 1234;
+        launcher.SetCameraSetsSpeed(false);
+        tagAt(120);
+        launcher.Process();
+        assertEquals(1234, launcher.GetPollenTargetRpm(), EPS);
+        assertEquals(Launcher.RpmForRange(120, properties) + properties.launcherRangeTrimRpm,
+                launcher.GetCameraPollenRpm(), EPS);
+    }
 }

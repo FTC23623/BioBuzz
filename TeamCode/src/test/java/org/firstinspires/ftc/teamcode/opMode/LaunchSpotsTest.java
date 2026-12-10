@@ -53,8 +53,8 @@ class LaunchSpotsTest {
     @DisplayName("LOG_RPM rows: the header once, then every row added to the same file")
     void rpmFile(@org.junit.jupiter.api.io.TempDir java.io.File dir) throws Exception {
         java.io.File folder = new java.io.File(dir, "logs");
-        assertTrue(PedroAuto.AppendRpmRow(folder, "a").startsWith("written"));
-        assertTrue(PedroAuto.AppendRpmRow(folder, "b").startsWith("written"));
+        assertTrue(PedroAuto.AppendRow(folder, PedroAuto.RPM_LOG_FILE, PedroAuto.RPM_LOG_HEADER, "a").startsWith("written"));
+        assertTrue(PedroAuto.AppendRow(folder, PedroAuto.RPM_LOG_FILE, PedroAuto.RPM_LOG_HEADER, "b").startsWith("written"));
         List<String> lines = java.nio.file.Files.readAllLines(new java.io.File(folder, PedroAuto.RPM_LOG_FILE).toPath());
         assertEquals(Arrays.asList(PedroAuto.RPM_LOG_HEADER, "a", "b"), lines);
     }

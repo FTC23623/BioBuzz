@@ -171,8 +171,11 @@ class AutoToolsTest {
     }
 
     @Test
-    @DisplayName("plain launches correct their aim; LAUNCH_WHEN_TAG_SEEN keeps its own wait")
+    @DisplayName("aim correction off by default (2026-12-08); on, plain launches correct their aim")
     void launchesCorrectAim() {
+        assertFalse(PedroAuto.CorrectsAim(PedroAuto.LAUNCH_UNTIL_EMPTY, new BotProperties()));
+        assertFalse(new BotProperties().autoTagLaunchAims);
+        p.autoLaunchesCorrectAim = true;
         assertTrue(PedroAuto.CorrectsAim(PedroAuto.LAUNCH, p));
         assertTrue(PedroAuto.CorrectsAim(PedroAuto.LAUNCH_UNTIL_EMPTY, p));
         assertFalse(PedroAuto.CorrectsAim(PedroAuto.LAUNCH_WHEN_TAG_SEEN, p));
@@ -186,5 +189,16 @@ class AutoToolsTest {
         assertFalse(PedroAuto.FlowerNeedsRetry(false, true, 2, 3, p));
         assertFalse(PedroAuto.FlowerNeedsRetry(true, true, 2, 2, p));
         assertFalse(PedroAuto.FlowerNeedsRetry(false, false, 0, 0, p));
+    }
+
+    @Test
+    @DisplayName("DEAD_HEADING and DWELL(seconds) are marker steps, and the pollen offset is 4 degrees right")
+    void deadHeadingAndDwell() {
+        assertTrue(PedroAuto.IsMarker(PedroAuto.DEAD_HEADING));
+        assertEquals(4, new BotProperties().autoPollenAimDeg, 1e-9);
+        Path dwell = PedroAuto.DWELL(1.5);
+        assertTrue(PedroAuto.IsMarker(dwell));
+        assertEquals(1.5, PedroAuto.DwellSeconds(dwell), 1e-9);
+        assertEquals(0, PedroAuto.DwellSeconds(PedroAuto.FLOWER_DWELL), 1e-9);
     }
 }

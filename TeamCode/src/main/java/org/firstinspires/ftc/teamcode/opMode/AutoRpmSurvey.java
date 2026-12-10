@@ -55,11 +55,11 @@ public class AutoRpmSurvey extends FieldAuto {
         PoseFactory poseFactory = PoseFactory.degrees();
 
         // The launch spots, copied from the match autos. Change them here too if they move.
-        Pose gardenLaunch1 = poseFactory.of(41, 12, 250);
+        Pose gardenLaunch1 = poseFactory.of(41, 12, 251);
         Pose gardenLaunch2 = poseFactory.of(35.8914, 18.0748, 245);
-        Pose launchSpot3 = poseFactory.of(31.3301, 120.7353, 120);
-        Pose flowerLaunch2 = poseFactory.of(43.7238, 127, 100);
-        Pose flowerLaunch1 = poseFactory.of(55, 129, 95);
+        Pose launchSpot3 = poseFactory.of(31.3301, 118.7353, 127);
+        Pose flowerLaunch2 = poseFactory.of(43.7238, 125, 111);
+        Pose flowerLaunch1 = poseFactory.of(55, 127, 94);
         // Up the drivers' side between them, clear of the hive and the loading zone.
         Pose lane = poseFactory.of(24, 70, 180);
 

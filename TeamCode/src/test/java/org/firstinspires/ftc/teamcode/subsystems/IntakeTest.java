@@ -636,8 +636,8 @@ class IntakeTest {
     }
 
     @Test
-    @DisplayName("autos keep the intake roller off by default")
+    @DisplayName("autos run the intake roller the whole time by default (2026-12-08)")
     void autoDefault() {
-        assertFalse(new BotProperties().autoIntakeRoller);
+        assertTrue(new BotProperties().autoIntakeRoller);
     }
 }

@@ -177,6 +177,60 @@ public abstract class PedroAuto extends LinearOpMode {
     protected static final Path FLOWER_DWELL = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
     /**
+     * Put this in the list once the robot holds nectar too: from here on, launches face the
+     * heading the auto drove to ("dead heading"), without the {@code autoPollenAimDeg} (4)
+     * degrees to the right that favors pollen. It takes no time and lasts to the end.
+     *
+     * <pre>
+     *     paths.add(toHumanPlayer);
+     *     paths.add(DWELL(1.5));
+     *     paths.add(DEAD_HEADING);   // nectar now: no pollen offset
+     *     paths.add(toLaunchSpot);
+     *     paths.add(LAUNCH_UNTIL_EMPTY);
+     * </pre>
+     */
+    protected static final Path DEAD_HEADING = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+    /** true until a DEAD_HEADING: launches first turn autoPollenAimDeg to the right. */
+    private boolean mPollenAimOn = true;
+    /** true once the pollen offset turn has been made at this spot, so it is only made once. */
+    private boolean mHeadingOffsetApplied = false;
+
+    /** How long each DWELL step holds, by step. */
+    private static final java.util.Map<Path, Double> DWELL_SECONDS = new java.util.IdentityHashMap<>();
+
+    /**
+     * A hold of your own length: like FLOWER_DWELL, but this many seconds. The intake and
+     * the arm stay as they were.
+     *
+     * <pre>
+     *     paths.add(toFlowerIntake);
+     *     paths.add(DWELL(1.0));   // a full second on the flower
+     * </pre>
+     */
+    protected static Path DWELL(double seconds) {
+        Path dwell = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+        synchronized (DWELL_SECONDS) {
+            DWELL_SECONDS.put(dwell, seconds);
+        }
+        return dwell;
+    }
+
+    /** true for a DWELL(seconds) step. */
+    static boolean IsDwell(Path step) {
+        synchronized (DWELL_SECONDS) {
+            return DWELL_SECONDS.containsKey(step);
+        }
+    }
+
+    /** A DWELL step's seconds. 0 for any other step. */
+    static double DwellSeconds(Path step) {
+        synchronized (DWELL_SECONDS) {
+            Double seconds = DWELL_SECONDS.get(step);
+            return seconds == null ? 0 : seconds;
+        }
+    }
+
+    /**
      * Put this in the list to hold still, with the intake as it is, until only
      * {@code autoWaitUntilSecondsLeft} (10) seconds of the {@code autoLengthSeconds} (30) auto
      * are left. Time counts from START. Use it to give a partner time to do their side, then
@@ -318,19 +372,23 @@ public abstract class PedroAuto extends LinearOpMode {
     protected static final Path LOG_RPM = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
     /** Where LOG_RPM rows go: /sdcard/FIRST/logs/RpmLog.csv. */
     static final String RPM_LOG_FILE = "RpmLog.csv";
-    /** The columns of RpmLog.csv. */
-    static final String RPM_LOG_HEADER = "time,auto,spot,x,y,heading_deg,pollen_rpm,nectar_rpm,range_in,group_range_in,tag";
-    /** Where the last LOG_RPM row went, or what went wrong, for the Driver Station. */
+    /** The columns of RpmLog.csv. The aim columns: where aim assist would turn to, had it launched. */
+    static final String RPM_LOG_HEADER = "time,auto,spot,x,y,heading_deg,pollen_rpm,nectar_rpm,range_in,group_range_in,tag,aim_heading_deg,aim_change_deg";
+    /** Where each launch's aim turn goes: /sdcard/FIRST/logs/AimLog.csv. */
+    static final String AIM_LOG_FILE = "AimLog.csv";
+    /** The columns of AimLog.csv: the heading the auto drove to, and the one aim assist turned to. */
+    static final String AIM_LOG_HEADER = "time,auto,spot,x,y,planned_heading_deg,aim_heading_deg,aim_change_deg,reached,final_heading_deg,range_in,tag";
+    /** Where the last log row went, or what went wrong, for the Driver Station. */
     private String mRpmFileStatus = "";
 
     /**
-     * Add one row to RpmLog.csv in this folder, with the header first if the file is new.
+     * Add one row to a CSV file in this folder, with the header first if the file is new.
      * Every run adds to the same file, and it is closed after each row, so STOP loses nothing.
      *
      * @return where it went, or what went wrong, for the Driver Station.
      */
-    static String AppendRpmRow(File folder, String row) {
-        File file = new File(folder, RPM_LOG_FILE);
+    static String AppendRow(File folder, String fileName, String header, String row) {
+        File file = new File(folder, fileName);
         try {
             if (!folder.isDirectory() && !folder.mkdirs()) {
                 return "could not make " + folder;
@@ -338,7 +396,7 @@ public abstract class PedroAuto extends LinearOpMode {
             boolean isNew = !file.exists() || file.length() == 0;
             try (FileWriter out = new FileWriter(file, true)) {
                 if (isNew) {
-                    out.write(RPM_LOG_HEADER + "\n");
+                    out.write(header + "\n");
                 }
                 out.write(row + "\n");
             }
@@ -347,6 +405,41 @@ public abstract class PedroAuto extends LinearOpMode {
             return "could not write " + file + ": " + e.getMessage();
         }
     }
+
+    /** The logs folder on the hub: /sdcard/FIRST/logs. */
+    private static File LogFolder() {
+        return new File(AppUtil.FIRST_FOLDER, "logs");
+    }
+
+    /** Now, for a log row. */
+    private static String Now() {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date());
+    }
+
+    /** The LaunchSpots name for where the robot is, or "" off every spot. */
+    private String SpotName(Pose at) {
+        LaunchSpots.Spot named = LaunchSpots.Nearest(at.x(), at.y(), botProperties.autoFixedRpmRadiusIn);
+        return named == null ? "" : named.name;
+    }
+
+    /** -180 to 180 degrees. */
+    private static double Wrap180(double deg) {
+        return Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(deg)), Math.cos(Math.toRadians(deg))));
+    }
+
+    /** Where each tip-wait look goes: /sdcard/FIRST/logs/TipLog.csv. */
+    static final String TIP_LOG_FILE = "TipLog.csv";
+    /** The columns of TipLog.csv. tags: each tag in view as id:angle. */
+    static final String TIP_LOG_HEADER = "time,auto,step,auto_seconds,tags,result";
+    /** When the next look of a WAIT_FOR_..._SIDE_UP is due, on the step's clock, in seconds. */
+    private double mNextTipLookAt = 0;
+    /** How many looks this wait has had, and the last one, for the Driver Station. */
+    private int mTipLooks = 0;
+    private String mTipLookNow = "";
+    /** The last answer written to TipLog.csv, so only changes are written. */
+    private String mLastTipResult = "";
+    /** true once this garden side wait has seen the hive tipped away (flower side up). */
+    private boolean mTipAwaySeen = false;
 
     /** Where the launch speed comes from now: "camera", or a LaunchSpots spot. */
     private String mLaunchRpmSource = "camera";
@@ -548,6 +641,8 @@ public abstract class PedroAuto extends LinearOpMode {
         boolean aiming = false;
         // The heading that faces the tag, in radians. Picked once, when the tag is first seen.
         double aimHeading = 0;
+        // The heading before the aim turn: where the auto's path pointed the robot. For AimLog.csv.
+        double aimFromHeading = 0;
         // true while a launch step waits for the launchers to reach speed, gates still shut.
         boolean spinningUp = IsPlainLaunch(paths.get(pathNumber));
         // How many launches have opened the gates so far. The first one waits longer.
@@ -557,6 +652,10 @@ public abstract class PedroAuto extends LinearOpMode {
         // true while a launch, already fast enough, waits for the speed to settle
         // (autoLaunchSettles, docs/decisions/0056).
         boolean settling = false;
+        // true while the robot makes the pollen offset turn, not an aim to the tag.
+        boolean offsetTurn = false;
+        // Away from the LaunchSpots spots, the camera sets the speed only with autoCameraRpm.
+        bot.SetCameraSetsLauncherSpeed(botProperties.autoCameraRpm);
         StartStep(bot, follower, paths.get(pathNumber), stepTimer);
 
         while (opModeIsActive()) {
@@ -564,7 +663,14 @@ public abstract class PedroAuto extends LinearOpMode {
             follower.update();
 
             Path step = paths.get(pathNumber);
-            if ((waitingForTag || aimNow) && bot.SeesTag()) {
+            if (waitingForTag && !botProperties.autoTagLaunchAims && bot.SeesTag()) {
+                // A tag, but autos don't turn (autoTagLaunchAims off): launch the way we face.
+                waitingForTag = false;
+                spinningUp = true;
+                bot.ShowWaitingForTag(false);
+                bot.ShowLaunching(true);
+                stepTimer.reset();
+            } else if ((waitingForTag || aimNow) && bot.SeesTag()) {
                 // A tag! Aim at the middle of its group (a hive's tags), not just this one tag.
                 // Bearing is left-positive, like heading, so add it to face that middle.
                 // Hold at the same spot with that heading: the robot turns in place.
@@ -572,6 +678,7 @@ public abstract class PedroAuto extends LinearOpMode {
                 spinningUp = false;
                 aiming = true;
                 Pose here = follower.pose();
+                aimFromHeading = here.heading();
                 // Aim a little off the hive's middle: the side offset for where the robot
                 // stands (docs/decisions/0044) plus the pollen launcher's offset.
                 aimHeading = AimHeading(here.heading(), bot.GetTagGroupBearing(),
@@ -581,6 +688,20 @@ public abstract class PedroAuto extends LinearOpMode {
             }
             // One look only: no tag now means launch the way we are, with no waiting.
             aimNow = false;
+            if (IsLaunch(step) && mPollenAimOn && !mHeadingOffsetApplied && !waitingForTag && !aiming
+                    && botProperties.autoPollenAimDeg != 0) {
+                // Pollen only so far: turn a few degrees to the right of the dead heading,
+                // once, in place. The aim wait below holds the gates shut until it is there.
+                mHeadingOffsetApplied = true;
+                offsetTurn = true;
+                Pose here = follower.pose();
+                aimFromHeading = here.heading();
+                aimHeading = here.heading() - Math.toRadians(botProperties.autoPollenAimDeg);
+                follower.hold(new Pose(here.x(), here.y(), aimHeading));
+                aiming = true;
+                spinningUp = false;
+                stepTimer.reset();
+            }
             if (waitingForTag && autoTimer.seconds() >= botProperties.autoLaunchAnywayAtSeconds) {
                 // No tag, and the auto is nearly over. Launch anyway, facing the way we are.
                 waitingForTag = false;
@@ -597,6 +718,21 @@ public abstract class PedroAuto extends LinearOpMode {
                     // Facing the tag (or close enough). Now launch, like LAUNCH. The follower
                     // keeps holding this heading; the camera is not asked again.
                     aiming = false;
+                    // The pollen offset turn is not an aim: nothing to write down for it.
+                    boolean wasOffset = offsetTurn;
+                    offsetTurn = false;
+                    if (!wasOffset) {
+                        // Write the turn down, so the auto's heading for this spot can be fixed.
+                        Pose at = follower.pose();
+                        double changeDeg = Wrap180(Math.toDegrees(aimHeading - aimFromHeading));
+                        String row = String.format(Locale.US, "%s,%s,%s,%.2f,%.2f,%.1f,%.1f,%.1f,%s,%.1f,%.1f,%d",
+                                Now(), getClass().getSimpleName(), SpotName(at), at.x(), at.y(),
+                                Wrap180(Math.toDegrees(aimFromHeading)), Wrap180(Math.toDegrees(aimHeading)), changeDeg,
+                                onTarget ? "yes" : "timed out", Wrap180(Math.toDegrees(at.heading())),
+                                bot.GetTagRange(), bot.GetTagId());
+                        mRpmFileStatus = AppendRow(LogFolder(), AIM_LOG_FILE, AIM_LOG_HEADER, row);
+                        RobotLog.ii("AIM_LOG", "%s", row);
+                    }
                     spinningUp = true;
                     bot.ShowWaitingForTag(false);
                     bot.ShowLaunching(true);
@@ -643,6 +779,19 @@ public abstract class PedroAuto extends LinearOpMode {
                     // time counts from now. The rollers start once the gates are fully open.
                     spinningUp = false;
                     launchesDone = launchesDone + 1;
+                    if (!aimedThisLaunch(step) && bot.SeesTag()) {
+                        // Not turned to the hive: write down the turn aim would have made.
+                        Pose at = follower.pose();
+                        double wouldDeg = Math.toDegrees(AimHeading(at.heading(), bot.GetTagGroupBearing(),
+                                bot.GetHiveSideDegrees(), bot.GetTagRange(), botProperties));
+                        double nowDeg = Math.toDegrees(at.heading());
+                        String row = String.format(Locale.US, "%s,%s,%s,%.2f,%.2f,%.1f,%.1f,%.1f,%s,%.1f,%.1f,%d",
+                                Now(), getClass().getSimpleName(), SpotName(at), at.x(), at.y(),
+                                Wrap180(nowDeg), Wrap180(wouldDeg), Wrap180(wouldDeg - nowDeg),
+                                "not turned", Wrap180(nowDeg), bot.GetTagRange(), bot.GetTagId());
+                        mRpmFileStatus = AppendRow(LogFolder(), AIM_LOG_FILE, AIM_LOG_HEADER, row);
+                        RobotLog.ii("AIM_LOG", "%s", row);
+                    }
                     bot.OpenLaunchGates(true, !nectarOnly, true);
                     // The intake roller feeds the launch too, even where it is off between
                     // steps, so a ball stuck low is pushed up. Back to before at the end.
@@ -656,7 +805,8 @@ public abstract class PedroAuto extends LinearOpMode {
                 pathFinished = false;
             } else if (step == FLOWER) {
                 pathFinished = FlowerStep(bot, follower);
-            } else if (step == INTAKE_ON || step == INTAKE_OFF || step == FLOWER_OUT || step == FLOWER_IN) {
+            } else if (step == INTAKE_ON || step == INTAKE_OFF || step == FLOWER_OUT || step == FLOWER_IN
+                    || step == DEAD_HEADING) {
                 // Done the moment it starts: StartStep already switched the intake or the arm.
                 pathFinished = true;
             } else if (step == LOG_RPM) {
@@ -670,15 +820,25 @@ public abstract class PedroAuto extends LinearOpMode {
                             bot.CameraNectarRpm(), bot.GetTagRange(), bot.GetTagGroupRange(), bot.GetTagId());
                     mRpmLog.add(line);
                     RobotLog.ii("RPM_LOG", "spot %d %s", mRpmLog.size(), line);
-                    LaunchSpots.Spot named = LaunchSpots.Nearest(at.x(), at.y(), botProperties.autoFixedRpmRadiusIn);
-                    String row = String.format(Locale.US, "%s,%s,%s,%.2f,%.2f,%.1f,%.0f,%.0f,%.1f,%.1f,%d",
-                            new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()),
-                            getClass().getSimpleName(), named == null ? "" : named.name, at.x(), at.y(),
+                    // Where aim assist would turn to from here, had this been a launch.
+                    String aimCols = ",";
+                    if (bot.SeesTag()) {
+                        double aimDeg = Math.toDegrees(AimHeading(at.heading(), bot.GetTagGroupBearing(),
+                                bot.GetHiveSideDegrees(), bot.GetTagRange(), botProperties));
+                        aimCols = String.format(Locale.US, "%.1f,%.1f", Wrap180(aimDeg),
+                                Wrap180(aimDeg - Math.toDegrees(at.heading())));
+                        mRpmLog.set(mRpmLog.size() - 1, line + String.format(Locale.US, ", aim turns %+.1f deg",
+                                Wrap180(aimDeg - Math.toDegrees(at.heading()))));
+                    }
+                    String row = String.format(Locale.US, "%s,%s,%s,%.2f,%.2f,%.1f,%.0f,%.0f,%.1f,%.1f,%d,%s",
+                            Now(), getClass().getSimpleName(), SpotName(at), at.x(), at.y(),
                             Math.toDegrees(at.heading()), bot.CameraPollenRpm(), bot.CameraNectarRpm(),
-                            bot.GetTagRange(), bot.GetTagGroupRange(), bot.GetTagId());
-                    mRpmFileStatus = AppendRpmRow(new File(
-                            AppUtil.FIRST_FOLDER, "logs"), row);
+                            bot.GetTagRange(), bot.GetTagGroupRange(), bot.GetTagId(), aimCols);
+                    mRpmFileStatus = AppendRow(LogFolder(), RPM_LOG_FILE, RPM_LOG_HEADER, row);
                 }
+            } else if (IsDwell(step)) {
+                // Hold still for this DWELL's own seconds.
+                pathFinished = stepTimer.seconds() >= DwellSeconds(step);
             } else if (step == FLOWER_DWELL) {
                 // Hold still where the last path ended, then go on.
                 pathFinished = stepTimer.seconds() >= botProperties.autoFlowerDwellStepSeconds;
@@ -695,14 +855,47 @@ public abstract class PedroAuto extends LinearOpMode {
                 }
                 // Always look this long, even if we got here after the time limit.
                 timeUp = timeUp && stepTimer.seconds() >= botProperties.autoTipLookSeconds;
-                HiveUp seen = bot.SeesHiveUp();
-                if (seen == wanted || timeUp) {
-                    mTipWaitResult = String.format("%s after %.1f s: tag %d, angle %.0f, read as %s",
-                            seen == wanted ? "SEEN" : "GAVE UP", autoTimer.seconds(),
-                            bot.GetTagId(), bot.TipAngleDegrees(), HiveUpText(seen));
+                // Ask "did it tip?" every autoGardenTipPollSeconds (0.05) for the garden side,
+                // autoTipPollSeconds (0.1) for the flower side, every tag in view, and once
+                // more at the time limit. TipLog.csv gets each change of answer.
+                // The garden side wait is for the SECOND tip: with autoGardenWaitNeedsTipAway,
+                // garden side up only counts once the hive has been seen tipped away (flower
+                // side up), so a hive still garden-up from the start is not taken for it.
+                boolean needsAway = step == WAIT_FOR_GARDEN_SIDE_UP && botProperties.autoGardenWaitNeedsTipAway;
+                boolean seenUp = false;
+                if (stepTimer.seconds() >= mNextTipLookAt || timeUp) {
+                    double every = step == WAIT_FOR_GARDEN_SIDE_UP
+                            ? botProperties.autoGardenTipPollSeconds : botProperties.autoTipPollSeconds;
+                    mNextTipLookAt = stepTimer.seconds() + every;
+                    String result;
+                    if (needsAway && !mTipAwaySeen) {
+                        mTipAwaySeen = bot.SeesSideUp(wanted.OtherSide());
+                        result = mTipAwaySeen ? "tipped away" : "waiting for it to tip away";
+                    } else {
+                        seenUp = bot.SeesSideUp(wanted);
+                        result = seenUp ? "UP" : "not yet";
+                    }
+                    String look = bot.TipLookText();
+                    mTipLooks = mTipLooks + 1;
+                    mTipLookNow = String.format(Locale.US, "look %d: %s -> %s", mTipLooks, look, result);
+                    // To the file only when the answer changes (and the first and last look),
+                    // so writing doesn't slow the loop that is watching the hive.
+                    boolean answerDone = seenUp || timeUp;
+                    if (!result.equals(mLastTipResult) || answerDone) {
+                        mLastTipResult = result;
+                        mRpmFileStatus = AppendRow(LogFolder(), TIP_LOG_FILE, TIP_LOG_HEADER,
+                                String.format(Locale.US, "%s,%s,%s,%.2f,%s,%s", Now(), getClass().getSimpleName(),
+                                        StepText(step, null), autoTimer.seconds(), look, result));
+                    }
+                }
+                HiveUp seen = seenUp ? wanted : HiveUp.NOTHING;
+                if (seenUp || timeUp) {
+                    String gaveUp = needsAway && !mTipAwaySeen ? "GAVE UP, never saw it tip away" : "GAVE UP";
+                    mTipWaitResult = String.format("%s after %.1f s, %d looks: %s",
+                            seenUp ? "SEEN" : gaveUp, autoTimer.seconds(), mTipLooks, bot.TipLookText());
                     RobotLog.ii("PedroAuto", "%s %s", StepText(step, null), mTipWaitResult);
                 }
-                if (seen == wanted) {
+                if (seenUp) {
                     mHiveUp = seen;
                     mTipChecked = true;
                     pathFinished = true;
@@ -842,14 +1035,13 @@ public abstract class PedroAuto extends LinearOpMode {
                     telemetry.addData("Hive tipped", "not checked yet");
                 }
                 if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
-                    telemetry.addData("Tip look now", "tag %d, angle %.0f, read as %s",
-                            bot.GetTagId(), bot.TipAngleDegrees(), HiveUpText(bot.SeesHiveUp()));
+                    telemetry.addData("Tip look now", mTipLookNow);
                 }
                 if (!mTipWaitResult.isEmpty()) {
                     telemetry.addData("Last tip wait", mTipWaitResult);
                 }
                 if (!mRpmFileStatus.isEmpty()) {
-                    telemetry.addData("RPM file", mRpmFileStatus);
+                    telemetry.addData("Log file", mRpmFileStatus);
                 }
                 for (int i = 0; i < mRpmLog.size(); i++) {
                     telemetry.addData("RPM spot " + (i + 1), mRpmLog.get(i));
@@ -1047,10 +1239,18 @@ public abstract class PedroAuto extends LinearOpMode {
         mLaunchRpmSource = text;
     }
 
+    /** Did this launch step turn to the hive before launching? */
+    private boolean aimedThisLaunch(Path step) {
+        if (step == LAUNCH_WHEN_TAG_SEEN) {
+            return botProperties.autoTagLaunchAims;
+        }
+        return CorrectsAim(step, botProperties);
+    }
+
     /** true for any marker step: one the robot never drives (LAUNCH, FLOWER, IF_TIPPED, ...). */
     static boolean IsMarker(Path step) {
         return IsLaunch(step) || step == FLOWER || step == FLOWER_OUT || step == FLOWER_IN
-                || step == FLOWER_DWELL || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
+                || step == DEAD_HEADING || step == FLOWER_DWELL || IsDwell(step) || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
                 || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
                 || IsBranchMarker(step);
     }
@@ -1077,6 +1277,10 @@ public abstract class PedroAuto extends LinearOpMode {
             return "FLOWER_IN";
         } else if (step == FLOWER_DWELL) {
             return "FLOWER_DWELL";
+        } else if (step == DEAD_HEADING) {
+            return "DEAD_HEADING";
+        } else if (IsDwell(step)) {
+            return String.format(Locale.US, "DWELL %.1f s", DwellSeconds(step));
         } else if (step == LOG_RPM) {
             return "LOG_RPM";
         } else if (step == WAIT_UNTIL_SECONDS_LEFT) {
@@ -1194,6 +1398,18 @@ public abstract class PedroAuto extends LinearOpMode {
     /** Start one step from the list: drive a path, stop and launch, or stop and wait for a tag. */
     private void StartStep(Bot bot, Follower follower, Path step, ElapsedTime stepTimer) {
         stepTimer.reset();
+        if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
+            // The first look right away.
+            mTipLooks = 0;
+            mTipLookNow = "first look";
+            mTipAwaySeen = false;
+            mLastTipResult = "";
+            mNextTipLookAt = 0;
+        }
+        if (!IsMarker(step) || step == FLOWER) {
+            // The robot is about to move: the next launch gets its pollen offset turn again.
+            mHeadingOffsetApplied = false;
+        }
         // Fixed launcher speeds (LaunchSpots): a drive picks them by where it ends, so the
         // wheels spin up on the way; a launch by where the robot is.
         if (IsLaunch(step)) {
@@ -1232,12 +1448,16 @@ public abstract class PedroAuto extends LinearOpMode {
             bot.RunIntake(true);
             bot.SetIntakeRoller(true);
         } else if (step == INTAKE_OFF) {
-            // Roller off. The transfer goes back to what the auto does (autoRunScoring).
+            // Back to what the auto does between steps: the transfer with autoRunScoring,
+            // the roller with autoIntakeRoller (on: INTAKE_OFF leaves it running).
             mIntakeRunning = botProperties.autoRunScoring;
-            mRollerOn = false;
+            mRollerOn = botProperties.autoIntakeRoller;
             bot.RunIntake(mIntakeRunning);
-            bot.SetIntakeRoller(false);
-        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT
+            bot.SetIntakeRoller(mRollerOn);
+        } else if (step == DEAD_HEADING) {
+            // Nectar from here on: no pollen offset for the rest of the auto.
+            mPollenAimOn = false;
+        } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || IsDwell(step) || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT
                 || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
                 || IsBranchMarker(step)) {
             // Nothing new to follow: the follower keeps holding the robot where it is.
