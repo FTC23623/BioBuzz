@@ -182,6 +182,8 @@ public class AutoStrategyG extends FieldAuto {
 
         Path bLauchSpot3Path = line(homeFlowerPickup, launchSpot3).heading(Interpolator.piecewise().until(1, Interpolator.linear(homeFlowerPickup, launchSpot3)));
 
+        Path noTipHomePath = line(bLaunchSpot2, homeLeft).heading(Interpolator.piecewise().until(1, Interpolator.linear(bLaunchSpot2, homeLeft)));
+
         List<Path> pathsList = new ArrayList<>();
         pathsList.add(launchSpot1Path);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
@@ -193,7 +195,7 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(tipDetectSpotPath);
         pathsList.add(FLOWER_IN);
         pathsList.add(INTAKE_OFF);
-        pathsList.add(CHECK_TIPPED);     // look at the hive: has it tipped
+        pathsList.add(WAIT_FOR_TIP);     // watch the hive up to autoTipWaitSeconds: has it tipped
         pathsList.add(IF_FLOWER_SIDE_UP);
         pathsList.add(launchSpot2Path);
         pathsList.add(LAUNCH);
@@ -218,6 +220,13 @@ public class AutoStrategyG extends FieldAuto {
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(bHomePath);
+        pathsList.add(IF_NOT_TIPPED);
+        // No tip seen in time: launch on the garden side ourselves, then home up the
+        // drivers' side, clear of the hive.
+        pathsList.add(bLaunchSpot2Path);
+        pathsList.add(LAUNCH_UNTIL_EMPTY);
+        pathsList.add(INTAKE_ON);
+        pathsList.add(noTipHomePath);
         pathsList.add(END_IF);
 
         // Both routes are home now, whichever way the hive tipped. Run the intake, facing the

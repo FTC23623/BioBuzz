@@ -93,6 +93,7 @@ public class AutoStrategyGold extends FieldAuto {
         pathsList.add(sweepPath);
         pathsList.add(FLOWER_DWELL);
         pathsList.add(cornerToLaunch3Path);
+        pathsList.add(LOOK_BEFORE_FLOWER_LAUNCH);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         // Straight to the garden flower, then garden launch 2.
         pathsList.add(FLOWER_OUT);
@@ -102,6 +103,7 @@ public class AutoStrategyGold extends FieldAuto {
         pathsList.add(backOffFlowerPath);
         pathsList.add(FLOWER_IN);
         pathsList.add(gardenFlowerToLaunchPath);
+        pathsList.add(LOOK_BEFORE_GARDEN_LAUNCH);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         // Human player at home left, then launch 3.
         pathsList.add(toHomeLeftPath);
@@ -109,6 +111,7 @@ public class AutoStrategyGold extends FieldAuto {
         pathsList.add(DWELL(botProperties.autoHumanPlayerDwellSeconds));   // time for the human player's balls
         pathsList.add(DEAD_HEADING);   // nectar now: this launch faces the dead heading
         pathsList.add(homeToLaunch3Path);
+        pathsList.add(LOOK_BEFORE_FLOWER_LAUNCH);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
 
         return pathsList;

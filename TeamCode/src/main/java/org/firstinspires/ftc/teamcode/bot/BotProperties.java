@@ -824,6 +824,35 @@ public class BotProperties {
      * every loop made the looks error prone, back to 0.1).
      */
     public double autoTipPollSeconds = 0.1;
+    /**
+     * A WAIT_FOR_TIP step watches the hive this long for either side to come up, in seconds,
+     * looking every autoTipPollSeconds. It ends the moment a side is seen up.
+     */
+    public double autoTipWaitSeconds = 3;
+    /**
+     * Autos: true = a LOOK_BEFORE_GARDEN_LAUNCH or LOOK_BEFORE_FLOWER_LAUNCH step looks at the
+     * hive and skips the launch after it when the camera sees the OTHER side up. false = those
+     * steps do nothing and every launch runs.
+     */
+    public boolean autoLaunchLooks = true;
+    /**
+     * How long a LOOK_BEFORE_..._LAUNCH step looks, at most, in seconds. It ends at once when
+     * the side we want is seen up. Nothing of ours in view by then: launch anyway.
+     */
+    public double autoLaunchLookSeconds = 0.5;
+    /**
+     * Autos: true = a WAIT_FOR_FED_FLOWER_SIDE_UP step leaves home as soon as the robot holds
+     * balls and the flower side is up. false = it always waits for autoWaitUntilSecondsLeft
+     * (so a partner goes first).
+     */
+    public boolean autoFedLaunchEarly = true;
+    /** WAIT_FOR_FED_FLOWER_SIDE_UP: this many balls on the switches count as "fed". */
+    public int autoFedBallCount = 1;
+    /**
+     * WAIT_FOR_FED_FLOWER_SIDE_UP: the balls have to be there this long, in seconds, before
+     * the robot leaves, so the human player can finish feeding.
+     */
+    public double autoFedSettleSeconds = 1.0;
     /** The same for WAIT_FOR_GARDEN_SIDE_UP, Auto H's wait for the second tip. */
     public double autoGardenTipPollSeconds = 0.05;
     /**

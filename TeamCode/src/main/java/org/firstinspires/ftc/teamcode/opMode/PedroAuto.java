@@ -268,6 +268,88 @@ public abstract class PedroAuto extends LinearOpMode {
      */
     protected static final Path WAIT_FOR_FLOWER_SIDE_UP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
+    /**
+     * Put this in the list to watch the hive for EITHER side to come up, for at most
+     * {@code autoTipWaitSeconds} (3). It looks every {@code autoTipPollSeconds} (0.1) at every
+     * tag in view and ends the moment a side is up. The answer is kept like CHECK_TIPPED's:
+     * IF_FLOWER_SIDE_UP, IF_GARDEN_SIDE_UP or (nothing seen in time) IF_NOT_TIPPED runs.
+     */
+    protected static final Path WAIT_FOR_TIP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /**
+     * Put this in the list at home, facing the human player: hold still until the robot has
+     * been fed ({@code autoFedBallCount} balls for {@code autoFedSettleSeconds}) AND the camera
+     * sees the flower side up, then go on at once. At the latest it goes on with
+     * {@code autoWaitUntilSecondsLeft} (7) left, after a last look of up to
+     * {@code autoTipLookSeconds}, fed or not. IF_FLOWER_SIDE_UP runs when the flower side was
+     * seen up; otherwise IF_NOT_TIPPED. With {@code autoFedLaunchEarly} off it never leaves early.
+     *
+     * <pre>
+     *     paths.add(toHome);
+     *     paths.add(WAIT_FOR_FED_FLOWER_SIDE_UP);
+     *     paths.add(IF_FLOWER_SIDE_UP);
+     *     paths.add(homeToLaunchSpot);
+     *     paths.add(LAUNCH_UNTIL_EMPTY);
+     *     paths.add(END_IF);
+     * </pre>
+     */
+    protected static final Path WAIT_FOR_FED_FLOWER_SIDE_UP = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /**
+     * Put this right before a launch on the GARDEN side: a quick look at the hive, at most
+     * {@code autoLaunchLookSeconds} (0.5). Garden side seen up: launch at once. The FLOWER side
+     * seen up instead: the launch after this step is skipped and the balls are kept. Nothing
+     * of ours in view: launch anyway. It does not change the IF steps' answer. If the skipped
+     * launch is the last step, it keeps looking and launches when the side comes up.
+     *
+     * <pre>
+     *     paths.add(toGardenLaunch);
+     *     paths.add(LOOK_BEFORE_GARDEN_LAUNCH);
+     *     paths.add(LAUNCH_UNTIL_EMPTY);
+     * </pre>
+     */
+    protected static final Path LOOK_BEFORE_GARDEN_LAUNCH = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /** Like {@link #LOOK_BEFORE_GARDEN_LAUNCH}, before a launch on the FLOWER side. */
+    protected static final Path LOOK_BEFORE_FLOWER_LAUNCH = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
+
+    /** true once a LOOK_BEFORE_..._LAUNCH step says: skip the launch that comes next. */
+    private boolean mSkipNextLaunch = false;
+    /** true once this LOOK_BEFORE_..._LAUNCH step has seen the other side up. */
+    private boolean mLookOtherSeen = false;
+    /** When the robot was first seen fed in this WAIT_FOR_FED_FLOWER_SIDE_UP, on the step timer. -1: not fed. */
+    private double mFedSince = -1;
+
+    /** true for the steps that watch the hive on a timer (all but CHECK_TIPPED). */
+    static boolean IsTipLookStep(Path step) {
+        return step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP || step == WAIT_FOR_TIP
+                || step == WAIT_FOR_FED_FLOWER_SIDE_UP
+                || step == LOOK_BEFORE_GARDEN_LAUNCH || step == LOOK_BEFORE_FLOWER_LAUNCH;
+    }
+
+    /** A look step skips the launch only when the other side was seen up and ours never was. */
+    static boolean SkipsLaunch(boolean wantedSeen, boolean otherSeen, BotProperties p) {
+        return p.autoLaunchLooks && !wantedSeen && otherSeen;
+    }
+
+    /** Has the robot held balls long enough to count as fed by the human player? */
+    static boolean Fed(boolean sensorsFound, double fedForSeconds, BotProperties p) {
+        return p.autoFedLaunchEarly && sensorsFound && fedForSeconds >= p.autoFedSettleSeconds;
+    }
+
+    /** One look's answer: to the Driver Station, and to TipLog.csv when it changes or is the last. */
+    private void LogTipLook(Bot bot, Path step, double autoSeconds, String result, boolean last) {
+        String look = bot.TipLookText();
+        mTipLooks = mTipLooks + 1;
+        mTipLookNow = String.format(Locale.US, "look %d: %s -> %s", mTipLooks, look, result);
+        if (!result.equals(mLastTipResult) || last) {
+            mLastTipResult = result;
+            mRpmFileStatus = AppendRow(LogFolder(), TIP_LOG_FILE, TIP_LOG_HEADER,
+                    String.format(Locale.US, "%s,%s,%s,%.2f,%s,%s", Now(), getClass().getSimpleName(),
+                            StepText(step, null), autoSeconds, look, result));
+        }
+    }
+
     /** Swing the flower extractor back IN and carry on at once. Takes no time. FLOWER does this itself at its end. */
     protected static final Path FLOWER_IN = line(new Pose(0, 0), new Pose(1, 0)).constant(0);
 
@@ -906,6 +988,70 @@ public abstract class PedroAuto extends LinearOpMode {
                 } else {
                     pathFinished = false;
                 }
+            } else if (step == WAIT_FOR_TIP) {
+                // Watch for either side to come up, for at most autoTipWaitSeconds.
+                boolean timeUp = stepTimer.seconds() >= botProperties.autoTipWaitSeconds;
+                HiveUp seen = HiveUp.NOTHING;
+                if (stepTimer.seconds() >= mNextTipLookAt) {
+                    mNextTipLookAt = stepTimer.seconds() + botProperties.autoTipPollSeconds;
+                    if (bot.SeesSideUp(HiveUp.FLOWER_SIDE)) {
+                        seen = HiveUp.FLOWER_SIDE;
+                    } else if (bot.SeesSideUp(HiveUp.GARDEN_SIDE)) {
+                        seen = HiveUp.GARDEN_SIDE;
+                    }
+                    LogTipLook(bot, step, autoTimer.seconds(), HiveUpText(seen), seen.Tipped() || timeUp);
+                }
+                pathFinished = seen.Tipped() || timeUp;
+                if (pathFinished) {
+                    mHiveUp = seen;
+                    mTipChecked = true;
+                }
+            } else if (step == WAIT_FOR_FED_FLOWER_SIDE_UP) {
+                // Fed and the flower side up: go now. If not, the last looks start with
+                // autoWaitUntilSecondsLeft left and go on for autoTipLookSeconds.
+                boolean lastLooks = WaitOver(autoTimer.seconds(), botProperties);
+                boolean timeUp = WaitOver(autoTimer.seconds() - botProperties.autoTipLookSeconds, botProperties);
+                if (bot.BallsSeen() < botProperties.autoFedBallCount) {
+                    mFedSince = -1;
+                } else if (mFedSince < 0) {
+                    mFedSince = stepTimer.seconds();
+                }
+                double fedFor = mFedSince < 0 ? 0 : stepTimer.seconds() - mFedSince;
+                boolean fed = Fed(bot.BallSensorsFound(), fedFor, botProperties);
+                boolean up = false;
+                if ((fed || lastLooks) && stepTimer.seconds() >= mNextTipLookAt) {
+                    mNextTipLookAt = stepTimer.seconds() + botProperties.autoTipPollSeconds;
+                    up = bot.SeesSideUp(HiveUp.FLOWER_SIDE);
+                    String result = (up ? "flower side UP" : "not up") + (fed ? ", fed" : ", time");
+                    LogTipLook(bot, step, autoTimer.seconds(), result, up || timeUp);
+                } else if (!fed && !lastLooks) {
+                    mTipLookNow = String.format(Locale.US, "waiting to be fed: %d balls", bot.BallsSeen());
+                }
+                pathFinished = up || timeUp;
+                if (pathFinished) {
+                    mHiveUp = up ? HiveUp.FLOWER_SIDE : HiveUp.NOTHING;
+                    mTipChecked = true;
+                }
+            } else if (step == LOOK_BEFORE_GARDEN_LAUNCH || step == LOOK_BEFORE_FLOWER_LAUNCH) {
+                // A quick look: is the side this launch needs up? The other side seen up
+                // (and ours never): skip the launch that comes next.
+                HiveUp wanted = step == LOOK_BEFORE_GARDEN_LAUNCH ? HiveUp.GARDEN_SIDE : HiveUp.FLOWER_SIDE;
+                boolean timeUp = stepTimer.seconds() >= botProperties.autoLaunchLookSeconds
+                        || !botProperties.autoLaunchLooks;
+                boolean wantedSeen = false;
+                if (botProperties.autoLaunchLooks && stepTimer.seconds() >= mNextTipLookAt) {
+                    mNextTipLookAt = stepTimer.seconds() + botProperties.autoTipPollSeconds;
+                    wantedSeen = bot.SeesSideUp(wanted);
+                    if (!wantedSeen && bot.SeesSideUp(wanted.OtherSide())) {
+                        mLookOtherSeen = true;
+                    }
+                    String result = wantedSeen ? "UP: launch" : (mLookOtherSeen ? "other side up" : "nothing seen");
+                    LogTipLook(bot, step, autoTimer.seconds(), result, wantedSeen || timeUp);
+                }
+                pathFinished = wantedSeen || timeUp;
+                if (pathFinished) {
+                    mSkipNextLaunch = SkipsLaunch(wantedSeen, mLookOtherSeen, botProperties);
+                }
             } else if (step == CHECK_TIPPED) {
                 // Look at the hive until a tipped tag is seen, or the look time is up.
                 HiveUp seen = bot.SeesHiveUp();
@@ -946,6 +1092,15 @@ public abstract class PedroAuto extends LinearOpMode {
             }
             // The next step, skipping the IF steps that don't match the hive.
             int nextStep = NextStep(paths, pathNumber, mHiveUp);
+            if (pathFinished && mSkipNextLaunch) {
+                // A look step said no: jump over the launch that comes next.
+                mSkipNextLaunch = false;
+                if (nextStep < paths.size() && IsLaunch(paths.get(nextStep))) {
+                    int afterLaunch = NextStep(paths, nextStep, mHiveUp);
+                    // Nothing after that launch: look again, in case the side comes up.
+                    nextStep = afterLaunch < paths.size() ? afterLaunch : pathNumber;
+                }
+            }
             boolean morePathsLeft = nextStep < paths.size();
             if (pathFinished && morePathsLeft) {
                 pathNumber = nextStep;
@@ -1034,7 +1189,7 @@ public abstract class PedroAuto extends LinearOpMode {
                 } else {
                     telemetry.addData("Hive tipped", "not checked yet");
                 }
-                if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
+                if (IsTipLookStep(step)) {
                     telemetry.addData("Tip look now", mTipLookNow);
                 }
                 if (!mTipWaitResult.isEmpty()) {
@@ -1251,7 +1406,7 @@ public abstract class PedroAuto extends LinearOpMode {
     static boolean IsMarker(Path step) {
         return IsLaunch(step) || step == FLOWER || step == FLOWER_OUT || step == FLOWER_IN
                 || step == DEAD_HEADING || step == FLOWER_DWELL || IsDwell(step) || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT || step == INTAKE_ON || step == INTAKE_OFF || step == CHECK_TIPPED
-                || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
+                || IsTipLookStep(step)
                 || IsBranchMarker(step);
     }
 
@@ -1293,6 +1448,14 @@ public abstract class PedroAuto extends LinearOpMode {
             return "WAIT_FOR_GARDEN_SIDE_UP";
         } else if (step == WAIT_FOR_FLOWER_SIDE_UP) {
             return "WAIT_FOR_FLOWER_SIDE_UP";
+        } else if (step == WAIT_FOR_TIP) {
+            return "WAIT_FOR_TIP";
+        } else if (step == WAIT_FOR_FED_FLOWER_SIDE_UP) {
+            return "WAIT_FOR_FED_FLOWER_SIDE_UP";
+        } else if (step == LOOK_BEFORE_GARDEN_LAUNCH) {
+            return "LOOK_BEFORE_GARDEN_LAUNCH";
+        } else if (step == LOOK_BEFORE_FLOWER_LAUNCH) {
+            return "LOOK_BEFORE_FLOWER_LAUNCH";
         } else if (step == CHECK_TIPPED) {
             return "CHECK_TIPPED";
         } else if (IsBranchMarker(step)) {
@@ -1398,8 +1561,10 @@ public abstract class PedroAuto extends LinearOpMode {
     /** Start one step from the list: drive a path, stop and launch, or stop and wait for a tag. */
     private void StartStep(Bot bot, Follower follower, Path step, ElapsedTime stepTimer) {
         stepTimer.reset();
-        if (step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP) {
+        if (IsTipLookStep(step)) {
             // The first look right away.
+            mLookOtherSeen = false;
+            mFedSince = -1;
             mTipLooks = 0;
             mTipLookNow = "first look";
             mTipAwaySeen = false;
@@ -1458,7 +1623,7 @@ public abstract class PedroAuto extends LinearOpMode {
             // Nectar from here on: no pollen offset for the rest of the auto.
             mPollenAimOn = false;
         } else if (step == CHECK_TIPPED || step == FLOWER_DWELL || IsDwell(step) || step == LOG_RPM || step == WAIT_UNTIL_SECONDS_LEFT
-                || step == WAIT_FOR_GARDEN_SIDE_UP || step == WAIT_FOR_FLOWER_SIDE_UP
+                || IsTipLookStep(step)
                 || IsBranchMarker(step)) {
             // Nothing new to follow: the follower keeps holding the robot where it is.
             // CHECK_TIPPED looks at the hive in the loop.

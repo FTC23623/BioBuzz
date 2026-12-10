@@ -201,4 +201,31 @@ class AutoToolsTest {
         assertEquals(1.5, PedroAuto.DwellSeconds(dwell), 1e-9);
         assertEquals(0, PedroAuto.DwellSeconds(PedroAuto.FLOWER_DWELL), 1e-9);
     }
+
+    @Test
+    @DisplayName("a look step skips the launch only when the other side was seen up and ours never")
+    void lookBeforeLaunch() {
+        BotProperties q = new BotProperties();
+        assertTrue(PedroAuto.SkipsLaunch(false, true, q));
+        assertFalse(PedroAuto.SkipsLaunch(true, true, q));
+        assertFalse(PedroAuto.SkipsLaunch(false, false, q));   // nothing in view: launch anyway
+        q.autoLaunchLooks = false;
+        assertFalse(PedroAuto.SkipsLaunch(false, true, q));
+        assertTrue(PedroAuto.IsMarker(PedroAuto.LOOK_BEFORE_GARDEN_LAUNCH));
+        assertTrue(PedroAuto.IsMarker(PedroAuto.LOOK_BEFORE_FLOWER_LAUNCH));
+        assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_FOR_TIP));
+        assertFalse(PedroAuto.IsLaunch(PedroAuto.LOOK_BEFORE_FLOWER_LAUNCH));
+    }
+
+    @Test
+    @DisplayName("fed = balls on the switches for autoFedSettleSeconds, and only with switches")
+    void fed() {
+        BotProperties q = new BotProperties();
+        assertFalse(PedroAuto.Fed(true, 0.5, q));
+        assertTrue(PedroAuto.Fed(true, 1.0, q));
+        assertFalse(PedroAuto.Fed(false, 5, q));
+        q.autoFedLaunchEarly = false;
+        assertFalse(PedroAuto.Fed(true, 5, q));
+        assertTrue(PedroAuto.IsMarker(PedroAuto.WAIT_FOR_FED_FLOWER_SIDE_UP));
+    }
 }

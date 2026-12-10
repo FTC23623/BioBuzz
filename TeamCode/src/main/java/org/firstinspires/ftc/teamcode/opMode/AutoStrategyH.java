@@ -105,6 +105,7 @@ public class AutoStrategyH extends FieldAuto {
         pathsList.add(FLOWER_IN);
         pathsList.add(INTAKE_OFF);
         pathsList.add(flowerToLaunchPath);
+        pathsList.add(LOOK_BEFORE_GARDEN_LAUNCH);   // tipped away again: keep the balls
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(homePath);
@@ -134,6 +135,7 @@ public class AutoStrategyH extends FieldAuto {
         pathsList.add(toHivePath);
         pathsList.add(throughHivePath);
         pathsList.add(toFlowerSideLaunchPath);
+        pathsList.add(LOOK_BEFORE_FLOWER_LAUNCH);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);
         pathsList.add(flowerSideHomePath);

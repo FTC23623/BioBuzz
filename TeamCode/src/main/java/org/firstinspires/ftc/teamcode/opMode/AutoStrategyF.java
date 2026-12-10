@@ -31,8 +31,8 @@ import java.util.List;
  *   <li>work the home flower with the intake on,
  *   <li>back to launch 3 and launch,
  *   <li>home left, intake on, for the human player's nectar,
- *   <li>with 7 seconds left, look at the hive: flower side still up, then launch 3, launch
- *       the nectar and back to home left. Down: stay at home left.
+ *   <li>once fed and the flower side is up (at the latest with 7 seconds left): launch 3,
+ *       launch the nectar and back to home left. Flower side down: stay at home left.
  * </ol>
  */
 // Group "Auto" (it reads the alliance magnet), like the others. At the end it picks HyDrive.
@@ -94,8 +94,8 @@ public class AutoStrategyF extends FieldAuto {
         paths.add(LAUNCH_UNTIL_EMPTY);
         paths.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         paths.add(toHomeLeftPath);   // the human player feeds nectar here
-        paths.add(WAIT_UNTIL_SECONDS_LEFT);   // autoWaitUntilSecondsLeft (7) left
-        paths.add(CHECK_TIPPED);   // is the flower side still up?
+        // Go as soon as we are fed and the flower side is up; at the latest with 7 s left.
+        paths.add(WAIT_FOR_FED_FLOWER_SIDE_UP);
         paths.add(IF_FLOWER_SIDE_UP);
         paths.add(homeToLaunchSpot3Path);
         paths.add(DEAD_HEADING);   // nectar now: no pollen offset

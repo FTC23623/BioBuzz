@@ -32,6 +32,7 @@ public class AutoStrategyHOuterHive extends AutoStrategyH {
 
         pathsList.add(toLanePath);
         pathsList.add(laneToLaunchPath);
+        pathsList.add(LOOK_BEFORE_FLOWER_LAUNCH);
         pathsList.add(LAUNCH_UNTIL_EMPTY);
         pathsList.add(INTAKE_ON);   // always on the way home: start TeleOp loaded
         pathsList.add(homePath);
