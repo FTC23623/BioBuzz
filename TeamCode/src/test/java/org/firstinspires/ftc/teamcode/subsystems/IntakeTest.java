@@ -640,4 +640,108 @@ class IntakeTest {
     void autoDefault() {
         assertTrue(new BotProperties().autoIntakeRoller);
     }
+
+    // ---- Autos: the transfer pauses while the robot is full (autoTransferPauses) ----
+
+    @Test
+    @DisplayName("transfer pause: only in an auto, switched on, with ball switches, and more than 3 balls")
+    void transferPauseDecision() {
+        assertFalse(Intake.TransferPauses(true, true, true, 3, 3));
+        assertTrue(Intake.TransferPauses(true, true, true, 4, 3));
+        assertTrue(Intake.TransferPauses(true, true, true, 5, 3));
+        assertFalse(Intake.TransferPauses(false, true, true, 4, 3));   // TeleOp
+        assertFalse(Intake.TransferPauses(true, false, true, 4, 3));   // setting off
+        assertFalse(Intake.TransferPauses(true, true, false, 4, 3));   // no ball switches
+        assertTrue(Intake.TransferPauses(true, true, true, 3, 2));     // the threshold is a setting
+        assertTrue(properties.autoTransferPauses);
+        assertEquals(3, properties.autoTransferPauseAboveBalls);
+    }
+
+    @Test
+    @DisplayName("auto with 4 balls: the transfer stops, the intake still backs out; 3 balls: both run")
+    void autoFullPausesTheTransfer() {
+        Intake four = withBalls(4);
+        four.SetAutoTransferPause(true);
+        four.SetOn(true);
+        four.Process();
+        assertEquals(0, transfer.velocity, EPS);
+        assertEquals(0, transfer.power, EPS);
+        assertEquals(-TicksPerSecond(properties.intakeReverseRpm), intake.velocity, EPS);
+        Intake three = withBalls(3);
+        three.SetAutoTransferPause(true);
+        three.SetOn(true);
+        three.Process();
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+        assertEquals(TicksPerSecond(properties.intakeRpm), intake.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("auto with 4 balls and auto-reject off: the transfer still stops, the intake runs forward")
+    void autoFullPausesWithRejectOff() {
+        properties.pollenAutoReject = false;
+        Intake r = withBalls(4);
+        r.SetAutoTransferPause(true);
+        r.SetOn(true);
+        r.Process();
+        assertEquals(0, transfer.velocity, EPS);
+        assertEquals(TicksPerSecond(properties.intakeRpm), intake.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("auto with 4 balls: a launch still feeds, and the pause comes back when the gates close")
+    void autoPauseEndsForALaunch() {
+        Intake r = withBalls(4);
+        r.SetAutoTransferPause(true);
+        r.SetOn(true);
+        r.Process();
+        assertEquals(0, transfer.velocity, EPS);
+        when(gates.IsOpen()).thenReturn(true);
+        when(gates.IsFullyOpen()).thenReturn(true);
+        r.Process();
+        assertEquals(TicksPerSecond(properties.transferRpm * properties.launchFeedTransferScale),
+                transfer.velocity, EPS);
+        when(gates.IsOpen()).thenReturn(false);
+        when(gates.IsFullyOpen()).thenReturn(false);
+        r.Process();
+        assertEquals(0, transfer.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("auto with 5 balls: the transfer still blips backward, then stops instead of pushing")
+    void autoPauseKeepsTheBlip() {
+        properties.rejectFullTransferBlipSeconds = 60;   // still inside the blip
+        Intake blipping = withBalls(5);
+        blipping.SetAutoTransferPause(true);
+        blipping.SetOn(true);
+        blipping.Process();
+        assertEquals(-TicksPerSecond(properties.transferReverseRpm), transfer.velocity, EPS);
+        properties.rejectFullTransferBlipSeconds = 0;    // the blip is over
+        Intake after = withBalls(5);
+        after.SetAutoTransferPause(true);
+        after.SetOn(true);
+        after.Process();
+        assertEquals(0, transfer.velocity, EPS);
+    }
+
+    @Test
+    @DisplayName("the pause is off: in TeleOp, with the setting off, and with no ball switches")
+    void noPauseOutsideAutos() {
+        // TeleOp: nobody calls SetAutoTransferPause.
+        Intake teleop = withBalls(4);
+        pressCross(teleop);
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+        // An auto with the setting off.
+        properties.autoTransferPauses = false;
+        Intake off = withBalls(4);
+        off.SetAutoTransferPause(true);
+        off.SetOn(true);
+        off.Process();
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+        // An auto with no ball switches (the plain rollers from setUp).
+        properties.autoTransferPauses = true;
+        rollers.SetAutoTransferPause(true);
+        rollers.SetOn(true);
+        rollers.Process();
+        assertEquals(TicksPerSecond(properties.transferRpm), transfer.velocity, EPS);
+    }
 }

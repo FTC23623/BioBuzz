@@ -56,6 +56,9 @@ import org.firstinspires.ftc.teamcode.types.TelemetryGroup;
  * step (docs/decisions/0047). A LAUNCH step opens both launch gates, and while they are open
  * the intake roller runs too, so it pushes up any ball stuck low: the intake feeds at
  * {@code launchFeedIntakeScale} (80%) and the transfer at {@code launchFeedTransferScale} (80%).
+ * With {@code autoTransferPauses} on, the transfer stops between launches while the robot
+ * holds more than {@code autoTransferPauseAboveBalls} (3) balls, so they are not packed
+ * against the closed gates ({@link org.firstinspires.ftc.teamcode.subsystems.Intake#TransferPauses}).
  *
  * <p><b>Tipped or not</b> (docs/decisions/0057): a {@link #CHECK_TIPPED} step looks at the hive,
  * and the steps under {@link #IF_GARDEN_SIDE_UP}, {@link #IF_FLOWER_SIDE_UP},
@@ -697,6 +700,9 @@ public abstract class PedroAuto extends LinearOpMode {
         // What the intake does between steps, until an INTAKE_ON or INTAKE_OFF changes it.
         mIntakeRunning = botProperties.autoRunScoring;
         mRollerOn = botProperties.autoIntakeRoller;
+        // Autos only: with more than autoTransferPauseAboveBalls (3) balls on board, the
+        // transfer waits for the next launch, so it does not pack the balls against the gates.
+        bot.SetAutoTransferPause(true);
         if (botProperties.autoRunScoring) {
             // Spin up now, so the launchers are at speed by the first LAUNCH.
             bot.SpinLaunchers(true);

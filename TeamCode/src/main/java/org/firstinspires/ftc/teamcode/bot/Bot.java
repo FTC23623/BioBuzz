@@ -161,7 +161,7 @@ public class Bot {
             "launchSettleTimeoutSeconds"};
     static final String[] LiveTuningIntake = {
             "intakeRpm", "transferRpm", "launchFeedIntakeScale", "launchFeedTransferScale",
-            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rejectAtBallCount", "rejectTransferBallCount", "rejectReverseHoldSeconds", "rejectFullTransferBlipSeconds", "rollerUsePower",
+            "intakeReverseRpm", "transferReverseRpm", "pollenAutoReject", "rejectAtBallCount", "rejectTransferBallCount", "rejectReverseHoldSeconds", "rejectFullTransferBlipSeconds", "autoTransferPauses", "autoTransferPauseAboveBalls", "rollerUsePower",
             "rollerKP", "rollerKI", "rollerKD", "rollerKF"};
 
     /**
@@ -798,6 +798,17 @@ public class Bot {
             return;
         }
         mIntake.SetIntakeRollerOn(on);
+    }
+
+    /**
+     * true: this is an auto, so the transfer may pause while the robot is full
+     * ({@code autoTransferPauses}). TeleOp never calls this. Does nothing with no intake.
+     */
+    public void SetAutoTransferPause(boolean inAuto) {
+        if (mIntake == null) {
+            return;
+        }
+        mIntake.SetAutoTransferPause(inAuto);
     }
 
     /** true: intake and transfer run forward. false: off. Does nothing with no intake. */

@@ -43,6 +43,11 @@ import org.firstinspires.ftc.teamcode.objects.Subsystem;
  * spits the ball out for {@code pollenRejectSeconds}, then the operator's intake and transfer
  * stop, and stay stopped until cross is let go. Launching and square are never interrupted.
  *
+ * <p><b>Auto transfer pause</b> ({@code autoTransferPauses}, autos only): with more than
+ * {@code autoTransferPauseAboveBalls} (3) balls on the switches, the transfer STOPS between
+ * launches, so it is not packing the balls against the closed gates. A launch still feeds
+ * as above, and the 5-ball backward blip still happens. See {@link #TransferPauses}.
+ *
  * <p>Each roller has its own speed in BotProperties: {@code intakeRpm}, {@code transferRpm},
  * and the backward ones {@code intakeReverseRpm}, {@code transferReverseRpm}. They are read
  * every loop, so a change on the dashboard counts right away. See docs/decisions/0023.
@@ -89,6 +94,8 @@ public class Intake implements Subsystem {
      * TeleOp leaves it true. Autos turn it off between FLOWER steps (docs/decisions/0043).
      */
     private boolean mIntakeRollerOn = true;
+    /** true in an auto: the transfer may pause while the robot is full. TeleOp leaves it false. */
+    private boolean mAutoTransferPause = false;
 
     /** No pollen sensor: never rejects. Tests and robots without the switch use this. */
     public Intake(HydraOpMode op, BotProperties properties, Gamepad gamepad, LaunchGates launchGates) {
@@ -178,6 +185,7 @@ public class Intake implements Subsystem {
         boolean backIntake = full || (mIntakeBackedOut && mIntakeBackTimer.seconds() < hold);
         boolean backTransfer = backIntake && mFullBlipDone
                 && mFullBlipTimer.seconds() < mProperties.rejectFullTransferBlipSeconds;
+        boolean pauseTransfer = TransferPaused();
         if (mBlipRpm != 0) {
             mIntake.SetRpm(mBlipRpm);
             mTransfer.SetRpm(0);
@@ -211,6 +219,9 @@ public class Intake implements Subsystem {
             // has been let go.
             if (backTransfer) {
                 mTransfer.SetRpm(-mProperties.transferReverseRpm);
+            } else if (pauseTransfer) {
+                // An auto, full: wait for the launch, don't pack the balls against the gates.
+                mTransfer.SetRpm(0);
             } else if (IsRunning()) {
                 mTransfer.SetRpm(mProperties.transferRpm);
             } else {
@@ -223,7 +234,12 @@ public class Intake implements Subsystem {
         } else if (IsRunning()) {
             // Intaking on purpose (cross, or an auto): full speed.
             mIntake.SetRpm(IntakeRoller(mProperties.intakeRpm));
-            mTransfer.SetRpm(mProperties.transferRpm);
+            if (pauseTransfer) {
+                // An auto, full: wait for the launch, don't pack the balls against the gates.
+                mTransfer.SetRpm(0);
+            } else {
+                mTransfer.SetRpm(mProperties.transferRpm);
+            }
         } else {
             mIntake.SetRpm(0);
             mTransfer.SetRpm(0);
@@ -323,6 +339,44 @@ public class Intake implements Subsystem {
         mIntakeRollerOn = on;
     }
 
+    /**
+     * true: this is an auto, so the transfer may pause while the robot is full
+     * ({@code autoTransferPauses}). TeleOp never calls this, so it never pauses there.
+     */
+    public void SetAutoTransferPause(boolean inAuto) {
+        mAutoTransferPause = inAuto;
+    }
+
+    /**
+     * Should the transfer wait for the next launch instead of pushing? Only in an auto, with
+     * the setting on, with ball switches to count by, and with MORE than {@code aboveBalls}
+     * balls on them. This only decides what the transfer does BETWEEN launches: while the
+     * gates are open, Process() feeds the launch and never asks.
+     *
+     * <pre>
+     *     aboveBalls 3:   3 balls: runs    4 balls: pauses    5 balls: pauses
+     * </pre>
+     *
+     * @param inAuto       true in an auto, false in TeleOp
+     * @param enabled      {@code autoTransferPauses}
+     * @param sensorsFound false when no ball switch is in the robot configuration
+     * @param balls        how many balls the switches see right now
+     * @param aboveBalls   {@code autoTransferPauseAboveBalls}
+     */
+    static boolean TransferPauses(boolean inAuto, boolean enabled, boolean sensorsFound,
+                                  int balls, int aboveBalls) {
+        return inAuto && enabled && sensorsFound && balls > aboveBalls;
+    }
+
+    /** {@link #TransferPauses} for this robot, right now. */
+    private boolean TransferPaused() {
+        if (!UsesBallSwitches()) {
+            return false;
+        }
+        return TransferPauses(mAutoTransferPause, mProperties.autoTransferPauses, true,
+                mBallSensors.BallsSeen(), mProperties.autoTransferPauseAboveBalls);
+    }
+
     /** true while the intake is spitting an extra ball out. */
     public boolean IsRejecting() {
         return mRejecting;
@@ -378,6 +432,8 @@ public class Intake implements Subsystem {
             state = "FULL: spitting an extra ball out";
         } else if (mBlocked) {
             state = "STOPPED after a reject: let go of cross";
+        } else if (IsRunning() && TransferPaused()) {
+            state = "transfer PAUSED: full, waiting for the launch";
         } else if (IsRunning() && !mIntakeRollerOn) {
             state = "transfer ON, intake roller off";
         } else if (IsRunning()) {

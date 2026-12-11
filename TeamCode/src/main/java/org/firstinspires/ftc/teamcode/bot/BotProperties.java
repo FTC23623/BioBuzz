@@ -728,6 +728,20 @@ public class BotProperties {
      * comes on only for FLOWER steps and between INTAKE_ON and INTAKE_OFF (docs/decisions/0047).
      */
     public boolean autoIntakeRoller = true;
+    /**
+     * In an auto, true: while the ball switches see MORE than autoTransferPauseAboveBalls
+     * balls, the transfer stops between launches, so it is not packing the balls against the
+     * closed launch gates (coach, 2026-12-10). A launch still feeds every ball: once the gates
+     * are open the transfer runs at its launch share, whatever the count. It runs again when
+     * the count drops. false: the transfer never pauses (as before). TeleOp never pauses it,
+     * and neither does a robot with no ball switches. Also on the dashboard's Intake group.
+     */
+    public boolean autoTransferPauses = true;
+    /**
+     * autoTransferPauses: the transfer pauses with MORE than this many balls on the pollen and
+     * nectar switches together. 3 = it pauses at 4 or more.
+     */
+    public int autoTransferPauseAboveBalls = 3;
     /** How long a 90-degree turn takes at full speed, in seconds. A guess: CHECK on the robot. */
     public double autoQuarterTurnSeconds = 1;
     /**
